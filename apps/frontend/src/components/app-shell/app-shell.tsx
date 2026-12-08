@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Home, FileText, LogOut } from 'lucide-react';
+import { ArrowLeft, Home, FileText, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,15 @@ export function AppShell({
 }: AppShellProps) {
   const { user, logout, isLoading } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const navigation = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (layout !== 'editor') return;
+    const desktop = window.matchMedia('(min-width: 48rem)');
+    const closeOnDesktop = () => { if (desktop.matches) navigation.current?.close(); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [layout]);
 
   const handleLogout = async () => {
     try {
@@ -41,13 +50,8 @@ export function AppShell({
 
   const userInitial = user?.fullName ? user.fullName.trim().charAt(0) : 'U';
 
-  return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
-      {/* Sidebar */}
-      <aside
-        className="flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar"
-        aria-label="เมนูหลัก"
-      >
+  const sidebar = (
+    <>
         {/* Brand Header */}
         <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border px-5">
           <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
@@ -111,16 +115,43 @@ export function AppShell({
           <p className="font-medium text-foreground/80 mb-0.5">ระเบียบสารบรรณ AI</p>
           <p className="text-[11px]">AI ช่วยร่างได้ แต่ต้องตรวจทานก่อนใช้งานทุกครั้ง</p>
         </div>
+    </>
+  );
+
+  return (
+    <div className={cn('flex w-full overflow-hidden bg-background', layout === 'editor' ? 'h-dvh' : 'h-screen')}>
+      <aside className={cn('w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar',
+        layout === 'editor' ? 'hidden md:flex' : 'flex')} aria-label="เมนูหลัก">
+        {sidebar}
       </aside>
+      {layout === 'editor' && (
+        <dialog ref={navigation} aria-label="เมนูหลัก"
+          className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-64 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-foreground shadow-xl backdrop:bg-foreground/30">
+          <div className="flex h-full flex-col" onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest('a')) navigation.current?.close();
+          }}>
+            <div className="flex shrink-0 justify-end border-b border-sidebar-border px-2 py-1">
+              <Button type="button" variant="ghost" size="icon" aria-label="ปิดเมนูหลัก" onClick={() => navigation.current?.close()}>
+                <X className="size-4" aria-hidden="true" />
+              </Button>
+            </div>
+            {sidebar}
+          </div>
+        </dialog>
+      )}
 
       {/* Main Container */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header */}
         {layout === 'editor' ? (
-          <header className="z-10 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-3 backdrop-blur-xs sm:px-4">
+          <header className="relative z-10 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-2 sm:gap-3 sm:px-4">
+            <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
+              aria-label="เปิดเมนูหลัก" aria-haspopup="dialog" onClick={() => navigation.current?.showModal()}>
+              <Menu className="size-4" aria-hidden="true" />
+            </Button>
             <Link href="/documents" aria-label="กลับไปเอกสารของฉัน" title="กลับไปเอกสารของฉัน"
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-              <ArrowLeft className="size-5" aria-hidden="true" />
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+              <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>
             {editorControls}
           </header>
@@ -175,7 +206,9 @@ export function AppShell({
         )}
 
         {/* Page Content */}
-        <main className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', layout === 'editor' ? 'p-3 sm:p-4' : 'p-6 lg:p-8')}>
+        <main className={cn('min-h-0 min-w-0 flex-1', layout === 'editor'
+          ? editorControls ? 'overflow-hidden' : 'overflow-y-auto p-3 sm:p-4'
+          : 'overflow-y-auto p-6 lg:p-8')}>
           <div className={layout === 'editor' ? 'h-full' : 'mx-auto max-w-6xl'}>{children}</div>
         </main>
       </div>
