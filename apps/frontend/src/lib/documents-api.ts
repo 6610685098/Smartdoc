@@ -97,6 +97,33 @@ export async function getDocument(id: string, signal?: AbortSignal): Promise<Doc
   return data;
 }
 
+export async function getWorkingDocx(id: string, revision: number, signal: AbortSignal): Promise<ArrayBuffer> {
+  const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/docx?revision=${revision}`, {
+    credentials: 'include', cache: 'no-store', signal,
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new DocumentsApiError(parseErrorMessage(data, response.status), response.status);
+  }
+  return response.arrayBuffer();
+}
+
+export async function saveWorkingDocx(id: string, revision: number, title: string, bytes: ArrayBuffer): Promise<number> {
+  const body = new FormData();
+  body.set('revision', String(revision));
+  body.set('title', title);
+  body.set('docx', new Blob([bytes]), 'document.docx');
+  const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/docx`, {
+    method: 'PUT', credentials: 'include', body,
+  });
+  const data = await response.json().catch(() => null);
+  const fallback = 'บันทึกเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+  if (!response.ok || !Number.isInteger(data?.editorRevision)) {
+    throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
+  }
+  return data.editorRevision;
+}
+
 /**
  * Retrieve user's document list.
  * Calls GET /documents with credentials: 'include' (cookie auth).
