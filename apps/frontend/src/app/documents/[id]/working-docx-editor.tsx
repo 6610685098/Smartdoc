@@ -5,8 +5,10 @@ import { DocxEditor, type DocxEditorRef } from '@docx-editor.dev/react';
 import '@docx-editor.dev/react/styles.css';
 import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
+import { ExportPdfButton } from '@/components/documents/export-pdf-button';
 import { Button } from '@/components/ui/button';
 import { DocumentsApiError, saveWorkingDocx } from '@/lib/documents-api';
+import { sarabunFonts } from './sarabun-fonts';
 
 export default function WorkingDocxEditor({ detail, source }: { detail: DocumentDto; source: ArrayBuffer }) {
   const editor = useRef<DocxEditorRef>(null);
@@ -45,12 +47,20 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
         {editable && <Button type="button" className="shrink-0" disabled={!isReady || isSaving} onClick={save}>
           {isSaving ? 'กำลังบันทึก…' : 'บันทึกเอกสาร'}
         </Button>}
+        <ExportPdfButton id={detail.id} title={title} disabled={!isReady || isSaving}
+          onError={(text) => setMessage({ error: true, text })}
+          getSource={async () => {
+            setMessage(null);
+            const docx = await editor.current?.save();
+            if (!docx) throw new Error('Editor did not return a document');
+            return { docx };
+          }} />
       </>
     )}>
       <section aria-label="ตัวแก้ไขเอกสาร" className="flex h-full min-w-0 flex-col gap-3">
         {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{message.text}</p>}
         <div className="min-h-80 min-w-0 flex-1 overflow-hidden rounded-lg border bg-card">
-          <DocxEditor ref={editor} document={source} title={title} mode={editable ? 'edit' : 'view'} onSave={save}
+          <DocxEditor ref={editor} document={source} title={title} fonts={sarabunFonts} mode={editable ? 'edit' : 'view'} onSave={save}
             onReady={() => setIsReady(true)}
             onChange={() => setMessage((current) => current?.error ? current : null)} />
         </div>

@@ -77,7 +77,7 @@ The document workspace uses a modern split-screen layout:
 
 ### ADR-007: On-the-Fly Streaming Document Export
 * **Context**: Generating DOCX and PDF files.
-* **Decision**: Backend converts the document AST on demand and streams the binary file directly to the client HTTP response. No database records or S3 buckets are required for MVP.
+* **Decision**: Backend generates export files on demand and streams them directly to the client HTTP response. PDF conversion uses either the editor's current DOCX bytes or the saved document revision. Export files have no database records or S3 buckets in the MVP.
 * **Consequences**: Zero storage cost and no stale file synchronization issues.
 
 ### ADR-008: Soft-Delete with Manual Hard-Delete

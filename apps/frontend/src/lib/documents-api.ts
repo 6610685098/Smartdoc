@@ -124,6 +124,35 @@ export async function saveWorkingDocx(id: string, revision: number, title: strin
   return data.editorRevision;
 }
 
+export type DocumentPdfSource = { docx: ArrayBuffer } | { revision: number };
+
+export async function downloadDocumentPdf(id: string, title: string, source: DocumentPdfSource): Promise<void> {
+  const url = `${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/export/pdf`;
+  const fallback = 'ส่งออก PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+  let response: Response;
+
+  if ('docx' in source) {
+    const form = new FormData();
+    form.set('docx', new Blob([source.docx]), 'document.docx');
+    response = await fetch(url, { method: 'POST', credentials: 'include', body: form });
+  } else {
+    response = await fetch(`${url}?revision=${source.revision}`, { credentials: 'include', cache: 'no-store' });
+  }
+
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
+    const data = await response.json().catch(() => null);
+    throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
+  }
+
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  const filename = title.replace(/[<>:"/\\|?*]/g, '_').trim().slice(0, 140);
+  link.download = `${filename || 'เอกสาร'}.pdf`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
 /**
  * Retrieve user's document list.
  * Calls GET /documents with credentials: 'include' (cookie auth).

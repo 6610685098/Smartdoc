@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
+import { ExportPdfButton } from '@/components/documents/export-pdf-button';
 
 export interface DocumentCardProps {
   document: DocumentDto;
@@ -39,10 +40,8 @@ export function DocumentCard({ document }: DocumentCardProps) {
   const lastUpdatedThai = formatThaiDateTime(document.updatedAt || document.createdAt);
 
   return (
-    <Link
-      href={`/documents/${encodeURIComponent(document.id)}`}
-      aria-label={`เปิดเอกสาร ${title}`}
-      className="group flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+    <div
+      className="group relative flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/40 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
     >
       {/* Left: Icon and Document Info */}
       <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
@@ -91,9 +90,13 @@ export function DocumentCard({ document }: DocumentCardProps) {
         </div>
       </div>
 
-      <span className="shrink-0 self-start px-2.5 py-1 text-sm font-medium text-primary group-hover:underline sm:self-center">
-        เปิดเอกสาร
-      </span>
-    </Link>
+      <div className="flex shrink-0 items-center gap-2">
+        <Link href={`/documents/${encodeURIComponent(document.id)}`} aria-label={`เปิดเอกสาร ${title}`}
+          className="px-2.5 py-1 text-sm font-medium text-primary after:absolute after:inset-0 after:rounded-2xl group-hover:underline">
+          เปิดเอกสาร
+        </Link>
+        <ExportPdfButton id={document.id} title={title} getSource={() => ({ revision: document.editorRevision })} />
+      </div>
+    </div>
   );
 }

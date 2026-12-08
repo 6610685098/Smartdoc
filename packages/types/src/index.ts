@@ -189,3 +189,26 @@ export interface DocumentListQuery {
   search?: string;
 }
 
+// Font files shared by the browser editor and PDF converter.
+const sarabunPsk = 'TH Sarabun PSK';
+const sarabunFamilies = {
+  'TH SarabunIT๙': 'th-sarabun-it9',
+  [sarabunPsk]: 'th-sarabun-psk',
+  'TH Sarabun New': 'th-sarabun-new',
+};
+const sarabunVariants = [
+  { file: 'regular.ttf', weight: 400, style: 'normal' },
+  { file: 'bold.ttf', weight: 700, style: 'normal' },
+  { file: 'italic.ttf', weight: 400, style: 'italic' },
+  { file: 'bold-italic.ttf', weight: 700, style: 'italic' },
+] as const;
+
+export const sarabunFontFiles = Object.entries(sarabunFamilies).flatMap(([family, folder]) =>
+  sarabunVariants.map(({ file, weight, style }) => ({ family, weight, style, path: `${folder}/${file}` })),
+);
+
+// Some Word files use the unspaced name from the original PSK font.
+export const sarabunFontSubstitutions = sarabunVariants.map(({ weight, style }) => ({
+  from: { family: 'TH SarabunPSK', weight, style },
+  to: { family: sarabunPsk, weight, style },
+}));
