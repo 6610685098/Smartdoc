@@ -52,6 +52,7 @@ The document workspace uses a modern split-screen layout:
 ### ADR-002: Hybrid Document Content Storage (JSONB AST)
 * **Context**: Official government documents contain complex hierarchical layouts (headers, crest images, tables, signature columns, indented paragraphs). Breaking these into normalized SQL tables (`DocumentBlock`, `BlockAttribute`) introduces massive join complexity, slow load times, and transaction bottlenecks.
 * **Decision**: Store the active document content as an Abstract Syntax Tree (AST) array inside a PostgreSQL `JSONB` column (`Document.content`). Each block maintains a persistent, client-generated UUID/nanoid `block_id`.
+* **DOCX editing**: Store the editor's working DOCX bytes in `Document.workingDocx`. A save updates the DOCX, the projected AST, and the editor revision atomically. The editor reopens the DOCX bytes and automated document workflows read the AST at the same revision.
 * **Consequences**: Atomic document read/write in a single SQL query, seamless compatibility with Next.js state and `docx-editor.dev`, while `block_id` strings provide stable foreign references for AI prompts and suggestions.
 
 ### ADR-003: Form Variable Snapshot Pattern

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Clock, Eye, FileText } from 'lucide-react';
+import { Clock, FileText } from 'lucide-react';
+import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
 
@@ -33,19 +33,16 @@ function formatThaiDateTime(dateString?: string): string {
   }
 }
 
-/**
- * Read-only card component representing a single document item.
- * STRICT REQUIREMENT: Read-only presentation only — no onClick, no editor links, no open buttons.
- */
 export function DocumentCard({ document }: DocumentCardProps) {
+  const title = document.title || 'เอกสารไม่มีชื่อ';
   const documentTypeName = document.documentType?.nameTh || 'เอกสาร';
   const lastUpdatedThai = formatThaiDateTime(document.updatedAt || document.createdAt);
 
   return (
-    <Card
-      tabIndex={0}
-      aria-label={`เอกสาร: ${document.title || 'ไม่มีชื่อเอกสาร'} (${documentTypeName})`}
-      className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 border border-border bg-card transition-shadow hover:shadow-xs focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+    <Link
+      href={`/documents/${encodeURIComponent(document.id)}`}
+      aria-label={`เปิดเอกสาร ${title}`}
+      className="group flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
     >
       {/* Left: Icon and Document Info */}
       <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
@@ -63,7 +60,7 @@ export function DocumentCard({ document }: DocumentCardProps) {
             className="text-base font-bold text-foreground leading-snug break-words"
             title={document.title}
           >
-            {document.title || 'เอกสารไม่มีชื่อ'}
+            {title}
           </h2>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -94,16 +91,9 @@ export function DocumentCard({ document }: DocumentCardProps) {
         </div>
       </div>
 
-      {/* Right: Explicit Read-only indicator (No interactive open button or link) */}
-      <div className="flex items-center justify-end shrink-0 sm:self-center pt-2 sm:pt-0 border-t sm:border-t-0 border-border/50">
-        <span
-          className="inline-flex items-center gap-1.5 rounded-lg bg-muted/80 px-2.5 py-1 text-xs font-medium text-muted-foreground border border-border/60"
-          aria-label="เอกสารนี้อยู่ในโหมดอ่านอย่างเดียว"
-        >
-          <Eye className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span>อ่านอย่างเดียว</span>
-        </span>
-      </div>
-    </Card>
+      <span className="shrink-0 self-start px-2.5 py-1 text-sm font-medium text-primary group-hover:underline sm:self-center">
+        เปิดเอกสาร
+      </span>
+    </Link>
   );
 }

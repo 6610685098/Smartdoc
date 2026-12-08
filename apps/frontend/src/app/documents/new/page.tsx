@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Home } from 'lucide-react';
@@ -9,14 +9,37 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
+import { createBlankDocument, DocumentsApiError } from '@/lib/documents-api';
 
 export default function NewDocumentPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
+  const creating = useRef(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) router.replace('/login');
   }, [isLoading, isAuthenticated, router]);
+
+  async function handleCreateBlank() {
+    if (creating.current) return;
+
+    creating.current = true;
+    setIsCreating(true);
+    setCreateError(null);
+
+    try {
+      const { id } = await createBlankDocument();
+      router.replace(`/documents/${encodeURIComponent(id)}`);
+    } catch (error) {
+      creating.current = false;
+      setIsCreating(false);
+      setCreateError(error instanceof DocumentsApiError
+        ? error.message
+        : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่อีกครั้ง');
+    }
+  }
 
   if (isLoading || !isAuthenticated) {
     return (
@@ -75,12 +98,15 @@ export default function NewDocumentPage() {
                 <li>เหมาะสำหรับเริ่มร่างเอกสารด้วยตนเอง</li>
               </ul>
               <div className="mt-6 space-y-2">
-                <Button type="button" disabled aria-describedby="blank-template-availability">
-                  ใช้เทมเพลตนี้
+                <Button type="button" disabled={isCreating} onClick={handleCreateBlank}
+                  aria-describedby={createError ? 'blank-document-error' : undefined}>
+                  {isCreating ? 'กำลังสร้างเอกสาร...' : 'ใช้เทมเพลตนี้'}
                 </Button>
-                <p id="blank-template-availability" className="text-xs leading-relaxed text-muted-foreground">
-                  เร็ว ๆ นี้ — การใช้งานเทมเพลตยังไม่เปิดให้บริการ
-                </p>
+                {createError && (
+                  <p id="blank-document-error" role="alert" className="text-sm text-destructive">
+                    {createError}
+                  </p>
+                )}
               </div>
             </div>
           </Card>

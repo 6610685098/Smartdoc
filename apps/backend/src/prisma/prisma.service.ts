@@ -10,7 +10,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       throw new Error('DATABASE_URL environment variable is not defined');
     }
     const adapter = new PrismaPg({ connectionString });
-    super({ adapter });
+    super({ adapter, omit: { document: { workingDocx: true } } });
   }
 
   async onModuleInit() {

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Home, FileText, LogOut } from 'lucide-react';
+import { ArrowLeft, Home, FileText, LogOut } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,8 @@ export interface AppShellProps {
   active: 'home' | 'documents';
   title?: string;
   breadcrumb?: React.ReactNode;
+  layout?: 'default' | 'editor';
+  editorControls?: React.ReactNode;
 }
 
 export function AppShell({
@@ -20,6 +22,8 @@ export function AppShell({
   active,
   title,
   breadcrumb,
+  layout = 'default',
+  editorControls,
 }: AppShellProps) {
   const { user, logout, isLoading } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -112,57 +116,67 @@ export function AppShell({
       {/* Main Container */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-xs z-10">
-          {/* Breadcrumb or Title */}
-          <div className="min-w-0 flex-1">
-            {breadcrumb ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground font-medium">
-                {breadcrumb}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span className="text-base font-bold text-foreground">
-                  {title ?? (active === 'home' ? 'หน้าหลัก' : 'เอกสารของฉัน')}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* User Account Bar & Logout */}
-          <div className="flex items-center gap-4 shrink-0">
-            {user && (
-              <div className="flex items-center gap-3">
-                <div className="hidden sm:flex flex-col text-right leading-tight">
-                  <span className="text-sm font-bold text-foreground">{user.fullName}</span>
-                  <span className="text-xs text-muted-foreground font-mono">{user.email}</span>
+        {layout === 'editor' ? (
+          <header className="z-10 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card/80 px-3 backdrop-blur-xs sm:px-4">
+            <Link href="/documents" aria-label="กลับไปเอกสารของฉัน" title="กลับไปเอกสารของฉัน"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+              <ArrowLeft className="size-5" aria-hidden="true" />
+            </Link>
+            {editorControls}
+          </header>
+        ) : (
+          <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-xs z-10">
+            {/* Breadcrumb or Title */}
+            <div className="min-w-0 flex-1">
+              {breadcrumb ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground font-medium">
+                  {breadcrumb}
                 </div>
-                <div
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-sm shadow-2xs"
-                  aria-hidden="true"
-                >
-                  {userInitial}
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="text-base font-bold text-foreground">
+                    {title ?? (active === 'home' ? 'หน้าหลัก' : 'เอกสารของฉัน')}
+                  </span>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleLogout}
-              disabled={isLoggingOut || isLoading}
-              className="gap-1.5 border-border hover:bg-destructive-soft hover:text-destructive hover:border-destructive/30 transition-colors"
-              title="ออกจากระบบ"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}</span>
-            </Button>
-          </div>
-        </header>
+            {/* User Account Bar & Logout */}
+            <div className="flex items-center gap-4 shrink-0">
+              {user && (
+                <div className="flex items-center gap-3">
+                  <div className="hidden sm:flex flex-col text-right leading-tight">
+                    <span className="text-sm font-bold text-foreground">{user.fullName}</span>
+                    <span className="text-xs text-muted-foreground font-mono">{user.email}</span>
+                  </div>
+                  <div
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-sm shadow-2xs"
+                    aria-hidden="true"
+                  >
+                    {userInitial}
+                  </div>
+                </div>
+              )}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                disabled={isLoggingOut || isLoading}
+                className="gap-1.5 border-border hover:bg-destructive-soft hover:text-destructive hover:border-destructive/30 transition-colors"
+                title="ออกจากระบบ"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}</span>
+              </Button>
+            </div>
+          </header>
+        )}
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8 min-w-0">
-          <div className="mx-auto max-w-6xl">{children}</div>
+        <main className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto', layout === 'editor' ? 'p-3 sm:p-4' : 'p-6 lg:p-8')}>
+          <div className={layout === 'editor' ? 'h-full' : 'mx-auto max-w-6xl'}>{children}</div>
         </main>
       </div>
     </div>

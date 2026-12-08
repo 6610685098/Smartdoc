@@ -7,7 +7,7 @@ export interface DocumentListProps {
 }
 
 /**
- * List container for rendering read-only document cards.
+ * List container for rendering document cards.
  */
 export function DocumentList({ documents }: DocumentListProps) {
   return (

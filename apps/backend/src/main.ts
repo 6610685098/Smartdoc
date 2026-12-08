@@ -4,12 +4,14 @@ import cookieParser from 'cookie-parser';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { AppModule } from './app.module.js';
+import { requireJwtSecret } from './modules/auth/jwt-secret.module.js';
 
 async function bootstrap() {
   // Deployment environments can supply variables without a local .env file.
   if (existsSync('.env')) {
     loadEnvFile('.env');
   }
+  requireJwtSecret();
 
   const app = await NestFactory.create(AppModule);
 

@@ -213,6 +213,8 @@ The central document entity holding the active draft and state.
 | `title` | VARCHAR(500) | No | `'เอกสารไม่มีชื่อ'` | Document title / Subject |
 | `status` | `DocumentStatus` | No | `DRAFT` | `DRAFT`, `FINAL`, `ARCHIVED`, `TRASH` |
 | `content` | JSONB | No | - | Active AST blocks array |
+| `working_docx` | BYTEA | Yes | `NULL` | Editable DOCX bytes used to reopen the document |
+| `editor_revision` | INT | No | `0` | Optimistic concurrency counter for document edits |
 | `variables` | JSONB | No | - | Frozen variable schema + user input values |
 | `current_version_number` | INT | No | `1` | Checkpoint counter |
 | `deleted_at` | TIMESTAMPTZ | Yes | `NULL` | Soft delete timestamp (for `TRASH`) |
@@ -307,6 +309,8 @@ AI-suggested Track Changes / diff revisions on specific blocks.
 
 ### 3.1 `Document.content` (AST Block Array)
 This JSONB column holds an ordered array of block objects.
+
+When a draft is saved from the DOCX editor, Smartdoc stores the working DOCX and its body AST in the same transaction. Projected paragraphs carry `attributes.docxParaId` so the next save can reuse their Smartdoc block IDs. Rendering uses the working DOCX to retain formatting beyond the AST projection.
 
 ```json
 [
@@ -543,6 +547,8 @@ model Document {
   status               DocumentStatus @default(DRAFT)
   content              Json           @db.JsonB
   variables            Json           @db.JsonB
+  workingDocx          Bytes?         @map("working_docx") @db.ByteA
+  editorRevision       Int            @default(0) @map("editor_revision")
   currentVersionNumber Int            @default(1) @map("current_version_number")
   deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
