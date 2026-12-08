@@ -1,7 +1,6 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { DocumentDto } from '@smartdoc/types';
@@ -23,21 +22,16 @@ export default function DocumentPage() {
     return <p className="p-6 text-sm text-muted-foreground" role="status">กำลังตรวจสอบสิทธิ์การใช้งาน...</p>;
   }
 
-  return (
-    <AppShell active="documents" title="เอกสาร">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <Link href="/documents" className="text-sm font-medium text-primary underline">
-          กลับไปเอกสารของฉัน
-        </Link>
-        <DocumentEditor key={`${user.id}:${id}`} id={id} />
-      </div>
-    </AppShell>
-  );
+  return <DocumentEditor key={`${user.id}:${id}`} id={id} />;
 }
 
 const WorkingDocxEditor = dynamic(() => import('./working-docx-editor'), {
   ssr: false,
-  loading: () => <p role="status">กำลังเปิดตัวแก้ไขเอกสาร...</p>,
+  loading: () => (
+    <AppShell active="documents" layout="editor">
+      <p role="status">กำลังเปิดตัวแก้ไขเอกสาร...</p>
+    </AppShell>
+  ),
 });
 
 function DocumentEditor({ id }: { id: string }) {
@@ -63,10 +57,20 @@ function DocumentEditor({ id }: { id: string }) {
   }, [id, attempt]);
 
   if (error) {
-    return <ErrorState message={error} onRetry={() => { setError(null); setAttempt((current) => current + 1); }} />;
+    return (
+      <AppShell active="documents" layout="editor">
+        <ErrorState message={error} onRetry={() => { setError(null); setAttempt((current) => current + 1); }} />
+      </AppShell>
+    );
   }
 
-  if (!loaded) return <p className="text-sm text-muted-foreground" role="status">กำลังโหลดเอกสาร...</p>;
+  if (!loaded) {
+    return (
+      <AppShell active="documents" layout="editor">
+        <p className="text-sm text-muted-foreground" role="status">กำลังโหลดเอกสาร...</p>
+      </AppShell>
+    );
+  }
 
   return <WorkingDocxEditor detail={loaded.detail} source={loaded.source} />;
 }
