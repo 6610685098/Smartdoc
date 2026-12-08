@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DocxEditor, type DocxEditorRef } from '@docx-editor.dev/react';
 import '@docx-editor.dev/react/styles.css';
-import { PanelRight, Save, X } from 'lucide-react';
+import { Check, LoaderCircle, PanelRight, Save, X } from 'lucide-react';
 import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { ExportDocumentMenu } from '@/components/documents/export-document-button';
@@ -18,11 +18,24 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   const revision = useRef(detail.editorRevision);
   const [title, setTitle] = useState(detail.title);
   const [isReady, setIsReady] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [isAgentPanelOpen, setIsAgentPanelOpen] = useState(true);
   const [isAgentDrawerOpen, setIsAgentDrawerOpen] = useState(false);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const editable = detail.status === 'DRAFT';
+  const isSaving = saveStatus === 'saving';
+  const isSaved = saveStatus === 'saved';
+  const SaveIcon = isSaved ? Check : isSaving ? LoaderCircle : Save;
+
+  useEffect(() => {
+    if (!isSaved) return;
+    const timeout = window.setTimeout(() => setSaveStatus('idle'), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [isSaved]);
+
+  function clearSaveConfirmation() {
+    setSaveStatus((current) => current === 'saved' ? 'idle' : current);
+  }
 
   async function readEditorDocx() {
     const docx = await editor.current?.save();
@@ -31,24 +44,24 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   }
 
   async function getExportSource() {
-    setMessage(null);
+    setErrorMessage(null);
     return { docx: await readEditorDocx() };
   }
 
   async function save() {
     if (!editable || !isReady || saving.current) return;
     saving.current = true;
-    setIsSaving(true);
-    setMessage(null);
+    setSaveStatus('saving');
+    setErrorMessage(null);
     try {
       const bytes = await readEditorDocx();
       revision.current = await saveWorkingDocx(detail.id, revision.current, title, bytes);
-      setMessage({ error: false, text: 'บันทึกเอกสารแล้ว' });
+      setSaveStatus('saved');
     } catch (error) {
-      setMessage({ error: true, text: error instanceof DocumentsApiError ? error.message : 'บันทึกเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' });
+      setSaveStatus('idle');
+      setErrorMessage(error instanceof DocumentsApiError ? error.message : 'บันทึกเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
     } finally {
       saving.current = false;
-      setIsSaving(false);
     }
   }
 
@@ -56,19 +69,24 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
     <AppShell active="documents" layout="editor" editorControls={(
       <>
         <input aria-label="ชื่อเอกสาร" title={title} value={title}
-          onChange={(event) => { setTitle(event.target.value); setMessage(null); }}
+          onChange={(event) => { setTitle(event.target.value); clearSaveConfirmation(); setErrorMessage(null); }}
           maxLength={500} readOnly={!editable} disabled={isSaving}
           className="min-w-0 w-full max-w-lg flex-1 rounded-md border border-transparent px-2 py-1.5 text-sm font-semibold text-foreground hover:border-border focus:border-ring focus:outline-none sm:px-3 sm:text-base" />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           {editable && (
-            <Button type="button" size="sm" className="max-sm:w-8 max-sm:px-0" disabled={!isReady || isSaving} onClick={save}
-              aria-label={isSaving ? 'กำลังบันทึกเอกสาร' : 'บันทึกเอกสาร'} title="บันทึกเอกสาร">
-              <Save className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{isSaving ? 'กำลังบันทึก…' : 'บันทึก'}</span>
-            </Button>
+            <>
+              <Button type="button" size="sm" className={cn('max-sm:w-8 max-sm:px-0 sm:min-w-32',
+                isSaved && 'bg-success hover:bg-success/90')} disabled={!isReady || isSaving} onClick={save}
+                aria-label="บันทึกเอกสาร" title="บันทึกเอกสาร">
+                <SaveIcon className={cn('size-4', isSaving && 'motion-safe:animate-spin',
+                  isSaved && 'motion-safe:transition-transform motion-safe:starting:scale-75')} aria-hidden="true" />
+                <span className="hidden sm:inline">{isSaved ? 'บันทึกแล้ว' : isSaving ? 'กำลังบันทึก…' : 'บันทึก'}</span>
+              </Button>
+              <span role="status" className="sr-only">{isSaved ? 'บันทึกสำเร็จ' : isSaving ? 'กำลังบันทึก' : ''}</span>
+            </>
           )}
           <ExportDocumentMenu id={detail.id} title={title} disabled={!isReady || isSaving}
-            onError={(text) => setMessage({ error: true, text })} getSource={getExportSource} />
+            onError={setErrorMessage} getSource={getExportSource} />
           <Button type="button" variant={isAgentPanelOpen ? 'secondary' : 'ghost'} size="sm" className="hidden lg:inline-flex"
             aria-expanded={isAgentPanelOpen} aria-controls="editor-agent-panel"
             onClick={() => setIsAgentPanelOpen((current) => !current)}>
@@ -85,17 +103,15 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
     )}>
       <div className="flex h-full min-w-0">
         <section aria-label="ตัวแก้ไขเอกสาร" className="flex min-w-0 flex-1 flex-col bg-background">
-          {message && (
-            <p role={message.error ? 'alert' : 'status'}
-              className={`shrink-0 border-b px-3 py-2 text-sm sm:px-4 ${message.error ? 'bg-destructive-soft text-destructive' : 'bg-card text-muted-foreground'}`}>
-              {message.text}
+          {errorMessage && (
+            <p role="alert" className="shrink-0 border-b bg-destructive-soft px-3 py-2 text-sm text-destructive sm:px-4">
+              {errorMessage}
             </p>
           )}
           {/* Keep the packaged menu while Smartdoc renders the document title in its header. */}
           <div className="min-h-0 min-w-0 flex-1 overflow-hidden [&_span:has(+.docx-menubar)]:hidden">
             <DocxEditor ref={editor} document={source} title={title} fonts={sarabunFonts} mode={editable ? 'edit' : 'view'} onSave={save}
-              onReady={() => setIsReady(true)}
-              onChange={() => setMessage((current) => current?.error ? current : null)} />
+              onReady={() => setIsReady(true)} onChange={clearSaveConfirmation} />
           </div>
         </section>
         <aside id="editor-agent-panel" aria-labelledby="editor-agent-title" hidden={!isAgentPanelOpen}
