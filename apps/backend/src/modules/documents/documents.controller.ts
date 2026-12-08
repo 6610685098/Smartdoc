@@ -24,6 +24,12 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
+  @Post('blank')
+  @HttpCode(HttpStatus.CREATED)
+  createBlank(@CurrentUser() user: AuthUser) {
+    return this.documentsService.createBlank(user.id);
+  }
+
   @Post()
   @HttpCode(HttpStatus.CREATED)
   create(

@@ -88,6 +88,27 @@ describe('Document ownership over HTTP', () => {
     expect(detail.body).toMatchObject(expected);
   });
 
+  it('creates a blank draft using the seeded general document type', async () => {
+    const { client, id: userId } = await signIn();
+    const { body } = await client.post(`${documentsPath}/blank`).expect(201);
+
+    expect(body).toMatchObject({
+      id: expect.any(String),
+      userId,
+      status: 'DRAFT',
+      title: 'เอกสารไม่มีชื่อ',
+      templateId: null,
+      content: [],
+      variables: { definitions: [], values: {} },
+      documentType: { id: body.documentTypeId, code: 'GENERAL_DOCUMENT' },
+    });
+    const detail = await client.get(`${documentsPath}/${body.id}`).expect(200);
+    expect(detail.body).toEqual(body);
+
+    await client.post('/api/auth/logout').expect(200);
+    await client.post(`${documentsPath}/blank`).expect(401);
+  });
+
   it('lists only account B documents and denies access to account A documents', async () => {
     const accountA = await signIn();
     const accountB = await signIn();

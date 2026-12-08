@@ -2,15 +2,30 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateDocumentDto } from './dto/create-document.dto.js';
 import { UpdateDocumentDto } from './dto/update-document.dto.js';
 import { QueryDocumentDto } from './dto/query-document.dto.js';
+import { GENERAL_DOCUMENT_CODE } from './document-type-codes.js';
 
 @Injectable()
 export class DocumentsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async createBlank(userId: string) {
+    const documentType = await this.prisma.documentType.findUnique({
+      where: { code: GENERAL_DOCUMENT_CODE, isActive: true },
+      select: { id: true },
+    });
+
+    if (!documentType) {
+      throw new ServiceUnavailableException('ยังไม่สามารถสร้างเอกสารเปล่าได้');
+    }
+
+    return this.createDraft(userId, { documentTypeId: documentType.id });
+  }
 
   async create(userId: string, dto: CreateDocumentDto) {
     const documentType = await this.prisma.documentType.findUnique({
@@ -21,6 +36,10 @@ export class DocumentsService {
       throw new NotFoundException('ไม่พบประเภทเอกสารที่ระบุในระบบ');
     }
 
+    return this.createDraft(userId, dto);
+  }
+
+  private async createDraft(userId: string, dto: CreateDocumentDto) {
     let initialContent = dto.content ?? [];
     let initialVariables = dto.variables ?? { definitions: [], values: {} };
 
