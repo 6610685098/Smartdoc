@@ -7,6 +7,9 @@ import type { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { renderLegacyDocx, WORKING_DOCX_TYPE } from '../src/modules/documents/working-docx.js';
+
 const documentsPath = '/api/documents';
 
 describe('Document ownership over HTTP', () => {
@@ -107,6 +110,66 @@ describe('Document ownership over HTTP', () => {
 
     await client.post('/api/auth/logout').expect(200);
     await client.post(`${documentsPath}/blank`).expect(401);
+  });
+
+  it('atomically stores a DOCX and stable AST, and rejects stale or invalid saves', async () => {
+    const owner = await signIn();
+    const other = await signIn();
+    const original = {
+      id: randomUUID(),
+      type: 'paragraph' as const,
+      content: 'Original',
+    };
+    const { body: doc } = await owner.client
+      .post(documentsPath)
+      .send({ documentTypeId, content: [original] })
+      .expect(201);
+    const route = `${documentsPath}/${doc.id}/docx`;
+    const bytes = await renderLegacyDocx([original]);
+    const parts = unzipSync(bytes);
+    parts['word/document.xml'] = strToU8(
+      strFromU8(parts['word/document.xml']).replace('Original', 'Revised'),
+    );
+    const revisionBytes = Buffer.from(zipSync(parts));
+
+    await other.client.get(`${route}?revision=0`).expect(403);
+    const save = (session: typeof owner, revision: string, payload: Buffer) =>
+      session.client
+        .put(route)
+        .field('revision', revision)
+        .field('title', 'New title')
+        .attach('docx', payload, 'document.docx');
+
+    await save(other, '0', revisionBytes).expect(403);
+    const saved = await save(owner, '0', revisionBytes).expect(200);
+    expect(saved.body).toEqual({ editorRevision: 1 });
+    const detail = await owner.client
+      .get(`${documentsPath}/${doc.id}`)
+      .expect(200);
+    expect(detail.body).toMatchObject({
+      title: 'New title',
+      editorRevision: 1,
+      content: [{ ...original, content: 'Revised' }],
+    });
+    expect(detail.body).not.toHaveProperty('workingDocx');
+    await owner.client
+      .get(`${route}?revision=1`)
+      .expect(200)
+      .expect('Content-Type', WORKING_DOCX_TYPE);
+
+    await save(owner, '0', revisionBytes).expect(409);
+    await save(owner, '1', Buffer.from('invalid DOCX')).expect(400);
+    await owner.client
+      .patch(`${documentsPath}/${doc.id}`)
+      .send({ content: [] })
+      .expect(409);
+    const stored = await prisma!.document.findUniqueOrThrow({
+      where: { id: doc.id },
+      select: { workingDocx: true, editorRevision: true, content: true },
+    });
+    expect(Buffer.from(stored.workingDocx!)).toEqual(revisionBytes);
+    expect(stored.editorRevision).toBe(1);
+    expect(stored.content).toEqual(detail.body.content);
   });
 
   it('lists only account B documents and denies access to account A documents', async () => {
