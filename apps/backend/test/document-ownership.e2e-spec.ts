@@ -189,6 +189,26 @@ describe('Document ownership over HTTP', () => {
     expect(detail.body).toMatchObject({ title: 'Draft for A', status: 'DRAFT', deletedAt: null });
   });
 
+  it('exports the saved revision and supplied edits as PDF without saving them', async () => {
+    const owner = await signIn();
+    const other = await signIn();
+    const original = { id: randomUUID(), type: 'paragraph' as const, content: 'Saved text' };
+    const { body: document } = await owner.client.post(documentsPath)
+      .send({ documentTypeId, title: 'PDF test', content: [original] }).expect(201);
+    const detail = `${documentsPath}/${document.id}`;
+    const route = `${detail}/export/pdf`;
+    const current = await renderLegacyDocx([{ ...original, content: 'Unsaved text' }]);
+    const exportCurrent = (session: typeof owner) => session.client.post(route)
+      .attach('docx', Buffer.from(current), 'document.docx');
+
+    await owner.client.get(`${route}?revision=0`).expect(200).expect('Content-Type', 'application/pdf');
+    await exportCurrent(owner).expect(200).expect('Content-Type', 'application/pdf');
+    await other.client.get(`${route}?revision=0`).expect(403);
+    await exportCurrent(other).expect(403);
+    const after = await owner.client.get(detail).expect(200);
+    expect(after.body).toMatchObject({ title: 'PDF test', editorRevision: 0, content: [original] });
+  });
+
   it('returns 401 for document requests after the same client logs out', async () => {
     const { client } = await signIn();
     const id = await createDocument(client, 'Draft before logout');
