@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
-import { ExportPdfButton } from '@/components/documents/export-pdf-button';
+import { ExportDocumentButton } from '@/components/documents/export-document-button';
 
 export interface DocumentCardProps {
   document: DocumentDto;
@@ -90,12 +90,15 @@ export function DocumentCard({ document }: DocumentCardProps) {
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
         <Link href={`/documents/${encodeURIComponent(document.id)}`} aria-label={`เปิดเอกสาร ${title}`}
           className="px-2.5 py-1 text-sm font-medium text-primary after:absolute after:inset-0 after:rounded-2xl group-hover:underline">
           เปิดเอกสาร
         </Link>
-        <ExportPdfButton id={document.id} title={title} getSource={() => ({ revision: document.editorRevision })} />
+        {(['docx', 'pdf'] as const).map((format) => (
+          <ExportDocumentButton key={format} format={format} id={document.id} title={title}
+            getSource={() => ({ revision: document.editorRevision })} />
+        ))}
       </div>
     </div>
   );

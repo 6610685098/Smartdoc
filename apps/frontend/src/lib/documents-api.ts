@@ -97,7 +97,7 @@ export async function getDocument(id: string, signal?: AbortSignal): Promise<Doc
   return data;
 }
 
-export async function getWorkingDocx(id: string, revision: number, signal: AbortSignal): Promise<ArrayBuffer> {
+export async function getWorkingDocx(id: string, revision: number, signal?: AbortSignal): Promise<ArrayBuffer> {
   const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/docx?revision=${revision}`, {
     credentials: 'include', cache: 'no-store', signal,
   });
@@ -124,9 +124,25 @@ export async function saveWorkingDocx(id: string, revision: number, title: strin
   return data.editorRevision;
 }
 
-export type DocumentPdfSource = { docx: ArrayBuffer } | { revision: number };
+export type DocumentExportSource = { docx: ArrayBuffer } | { revision: number };
+export type DocumentExportFormat = 'docx' | 'pdf';
 
-export async function downloadDocumentPdf(id: string, title: string, source: DocumentPdfSource): Promise<void> {
+export async function downloadDocument(id: string, title: string, format: DocumentExportFormat, source: DocumentExportSource): Promise<void> {
+  if (format === 'docx') {
+    let bytes: ArrayBuffer;
+    if ('docx' in source) {
+      bytes = source.docx;
+    } else {
+      const latest = await getDocument(id);
+      bytes = await getWorkingDocx(id, latest.editorRevision);
+      title = latest.title;
+    }
+    downloadBlob(new Blob([bytes], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }), title, format);
+    return;
+  }
+
   const url = `${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/export/pdf`;
   const fallback = 'ส่งออก PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
   let response: Response;
@@ -144,11 +160,15 @@ export async function downloadDocumentPdf(id: string, title: string, source: Doc
     throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
   }
 
-  const objectUrl = URL.createObjectURL(await response.blob());
+  downloadBlob(await response.blob(), title, format);
+}
+
+function downloadBlob(blob: Blob, title: string, format: DocumentExportFormat) {
+  const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
   const filename = title.replace(/[<>:"/\\|?*]/g, '_').trim().slice(0, 140);
-  link.download = `${filename || 'เอกสาร'}.pdf`;
+  link.download = `${filename || 'เอกสาร'}.${format}`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
