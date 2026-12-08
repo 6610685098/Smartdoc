@@ -1,0 +1,129 @@
+import { randomUUID } from 'node:crypto';
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+
+const documentsPath = '/api/documents';
+
+describe('Document ownership over HTTP', () => {
+  let app: INestApplication<App> | undefined;
+  let prisma: PrismaService | undefined;
+  let documentTypeId: string | undefined;
+  const fixtureEmails: string[] = [];
+
+  beforeAll(async () => {
+    const databaseUrl = process.env.TEST_DATABASE_URL;
+    if (!databaseUrl || new URL(databaseUrl).pathname !== '/smartdoc_test') {
+      throw new Error('Set TEST_DATABASE_URL to a dedicated smartdoc_test PostgreSQL database and apply the migrations.');
+    }
+
+    vi.stubEnv('DATABASE_URL', databaseUrl);
+    vi.stubEnv('JWT_SECRET', randomUUID());
+    const { AppModule } = await import('../src/app.module.js');
+    const testingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = testingModule.createNestApplication<INestApplication<App>>();
+    app.use(cookieParser());
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.setGlobalPrefix('api');
+    await app.init();
+
+    const database = app.get<PrismaService>(PrismaService);
+    prisma = database;
+    const documentType = await database.documentType.create({
+      data: { code: `ownership-${randomUUID()}`, nameTh: 'เอกสารสำหรับทดสอบสิทธิ์' },
+    });
+    documentTypeId = documentType.id;
+  });
+
+  afterAll(async () => {
+    try {
+      if (prisma && documentTypeId) {
+        await prisma.$transaction([
+          // Deleting fixture users cascades to the documents they own.
+          prisma.user.deleteMany({ where: { email: { in: fixtureEmails } } }),
+          prisma.documentType.delete({ where: { id: documentTypeId } }),
+        ]);
+      }
+    } finally {
+      try {
+        await app?.close();
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  });
+
+  async function signIn() {
+    if (!app) throw new Error('Expected the test application to be initialized');
+
+    const email = `${randomUUID()}@smartdoc.test`;
+    const password = `Test-${randomUUID()}`;
+    fixtureEmails.push(email);
+    const server = app.getHttpServer();
+    await request(server).post('/api/auth/register')
+      .send({ email, password, fullName: 'Document ownership test' }).expect(201);
+
+    const client = request.agent(server);
+    const { body } = await client.post('/api/auth/login').send({ email, password }).expect(200);
+    return { client, id: body.user.id as string };
+  }
+
+  async function createDocument(client: ReturnType<typeof request.agent>, title: string) {
+    const { body } = await client.post(documentsPath).send({ documentTypeId, title }).expect(201);
+    return body.id as string;
+  }
+
+  it('creates a draft owned by the signed-in account and returns it in list and detail', async () => {
+    const accountA = await signIn();
+    const id = await createDocument(accountA.client, 'Draft for A');
+    const expected = { id, userId: accountA.id, title: 'Draft for A', status: 'DRAFT' };
+
+    const list = await accountA.client.get(documentsPath).expect(200);
+    expect(list.body).toEqual([expect.objectContaining(expected)]);
+    const detail = await accountA.client.get(`${documentsPath}/${id}`).expect(200);
+    expect(detail.body).toMatchObject(expected);
+  });
+
+  it('lists only account B documents and denies access to account A documents', async () => {
+    const accountA = await signIn();
+    const accountB = await signIn();
+    const documentA = await createDocument(accountA.client, 'Draft for A');
+    const documentB = await createDocument(accountB.client, 'Draft for B');
+    const documentAPath = `${documentsPath}/${documentA}`;
+
+    const list = await accountB.client.get(documentsPath).expect(200);
+    expect(list.body).toEqual([expect.objectContaining({ id: documentB, userId: accountB.id })]);
+    await accountB.client.get(documentAPath).expect(403);
+    await accountB.client.patch(documentAPath).send({ title: 'Changed title' }).expect(403);
+    await accountB.client.delete(documentAPath).expect(403);
+
+    const detail = await accountA.client.get(documentAPath).expect(200);
+    expect(detail.body).toMatchObject({ title: 'Draft for A', status: 'DRAFT', deletedAt: null });
+  });
+
+  it('returns 401 for document requests after the same client logs out', async () => {
+    const { client } = await signIn();
+    const id = await createDocument(client, 'Draft before logout');
+    await client.post('/api/auth/logout').expect(200);
+    await client.get(documentsPath).expect(401);
+    await client.get(`${documentsPath}/${id}`).expect(401);
+  });
+
+  it('uses the signed-in account as owner regardless of owner fields in the body', async () => {
+    const accountA = await signIn();
+    const accountB = await signIn();
+    const { body } = await accountA.client.post(documentsPath)
+      .send({ documentTypeId, userId: accountB.id, ownerId: accountB.id, OwnerID: accountB.id })
+      .expect(201);
+
+    expect(body.userId).toBe(accountA.id);
+    const detail = await accountA.client.get(`${documentsPath}/${body.id}`).expect(200);
+    expect(detail.body.userId).toBe(accountA.id);
+    const listB = await accountB.client.get(documentsPath).expect(200);
+    expect(listB.body).toEqual([]);
+  });
+});
