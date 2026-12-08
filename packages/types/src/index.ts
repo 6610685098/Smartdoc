@@ -161,6 +161,7 @@ export interface DocumentDto {
   content: AstBlock[];
   variables: DocumentVariables;
   currentVersionNumber: number;
+  editorRevision: number;
   deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
