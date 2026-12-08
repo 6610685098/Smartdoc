@@ -2,7 +2,6 @@ import React from 'react';
 import { Clock, FileText } from 'lucide-react';
 import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
 
@@ -34,16 +33,16 @@ function formatThaiDateTime(dateString?: string): string {
   }
 }
 
-/**
- */
 export function DocumentCard({ document }: DocumentCardProps) {
+  const title = document.title || 'เอกสารไม่มีชื่อ';
   const documentTypeName = document.documentType?.nameTh || 'เอกสาร';
   const lastUpdatedThai = formatThaiDateTime(document.updatedAt || document.createdAt);
 
   return (
-    <Card
-      aria-label={`เอกสาร: ${document.title || 'ไม่มีชื่อเอกสาร'} (${documentTypeName})`}
-      className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 border border-border bg-card transition-shadow hover:shadow-xs focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+    <Link
+      href={`/documents/${encodeURIComponent(document.id)}`}
+      aria-label={`เปิดเอกสาร ${title}`}
+      className="group flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
     >
       {/* Left: Icon and Document Info */}
       <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
@@ -61,7 +60,7 @@ export function DocumentCard({ document }: DocumentCardProps) {
             className="text-base font-bold text-foreground leading-snug break-words"
             title={document.title}
           >
-            {document.title || 'เอกสารไม่มีชื่อ'}
+            {title}
           </h2>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -92,12 +91,9 @@ export function DocumentCard({ document }: DocumentCardProps) {
         </div>
       </div>
 
-      <Link
-        href={'/documents/' + encodeURIComponent(document.id)}
-        className="shrink-0 self-start rounded-md px-2.5 py-1 text-sm font-medium text-primary underline sm:self-center"
-      >
+      <span className="shrink-0 self-start px-2.5 py-1 text-sm font-medium text-primary group-hover:underline sm:self-center">
         เปิดเอกสาร
-      </Link>
-    </Card>
+      </span>
+    </Link>
   );
 }
