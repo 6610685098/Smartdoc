@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DocxEditor, type DocxEditorRef } from '@docx-editor.dev/react';
 import '@docx-editor.dev/react/styles.css';
-import { Check, LoaderCircle, PanelRight, Save, X } from 'lucide-react';
+import { Check, LoaderCircle, PanelRightClose, PanelRightOpen, Save, X } from 'lucide-react';
 import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { ExportDocumentMenu } from '@/components/documents/export-document-button';
@@ -26,6 +26,8 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   const isSaving = saveStatus === 'saving';
   const isSaved = saveStatus === 'saved';
   const SaveIcon = isSaved ? Check : isSaving ? LoaderCircle : Save;
+  const AgentPanelIcon = isAgentPanelOpen ? PanelRightClose : PanelRightOpen;
+  const agentPanelLabel = isAgentPanelOpen ? 'พับแผงด้านขวา' : 'เปิดแผงด้านขวา';
 
   useEffect(() => {
     if (!isSaved) return;
@@ -87,16 +89,14 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
           )}
           <ExportDocumentMenu id={detail.id} title={title} disabled={!isReady || isSaving}
             onError={setErrorMessage} getSource={getExportSource} />
-          <Button type="button" variant={isAgentPanelOpen ? 'secondary' : 'ghost'} size="sm" className="hidden lg:inline-flex"
-            aria-expanded={isAgentPanelOpen} aria-controls="editor-agent-panel"
+          <Button type="button" variant="ghost" size="icon" className="hidden size-[30px] rounded-md text-muted-foreground lg:inline-flex"
+            aria-expanded={isAgentPanelOpen} aria-controls="editor-agent-panel" aria-label={agentPanelLabel} title={agentPanelLabel}
             onClick={() => setIsAgentPanelOpen((current) => !current)}>
-            <PanelRight className="size-4" aria-hidden="true" />
-            Agent
+            <AgentPanelIcon className="size-4" aria-hidden="true" />
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="max-sm:w-8 max-sm:px-0 lg:hidden"
-            aria-haspopup="dialog" aria-label="Agent" title="Agent" onClick={() => setIsAgentDrawerOpen(true)}>
-            <PanelRight className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Agent</span>
+          <Button type="button" variant="ghost" size="icon" className="size-[30px] rounded-md text-muted-foreground lg:hidden"
+            aria-haspopup="dialog" aria-label="เปิดแผงด้านขวา" title="เปิดแผงด้านขวา" onClick={() => setIsAgentDrawerOpen(true)}>
+            <PanelRightOpen className="size-4" aria-hidden="true" />
           </Button>
         </div>
       </>
