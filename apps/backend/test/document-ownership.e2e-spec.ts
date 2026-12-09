@@ -170,6 +170,19 @@ describe('Document ownership over HTTP', () => {
     expect(Buffer.from(stored.workingDocx!)).toEqual(revisionBytes);
     expect(stored.editorRevision).toBe(1);
     expect(stored.content).toEqual(detail.body.content);
+
+    await owner.client.patch(`${documentsPath}/${doc.id}`)
+      .send({ title: 'Renamed draft', expectedRevision: 0 }).expect(409);
+    const renamed = await owner.client.patch(`${documentsPath}/${doc.id}`)
+      .send({ title: 'Renamed draft', expectedRevision: 1 }).expect(200);
+    expect(renamed.body).toMatchObject({ title: 'Renamed draft', editorRevision: 2 });
+    const afterRename = await prisma!.document.findUniqueOrThrow({
+      where: { id: doc.id },
+      select: { workingDocx: true, content: true },
+    });
+    expect(Buffer.from(afterRename.workingDocx!)).toEqual(revisionBytes);
+    expect(afterRename.content).toEqual(stored.content);
+    await save(owner, '2', revisionBytes).expect(200);
   });
 
   it('lists only account B documents and denies access to account A documents', async () => {

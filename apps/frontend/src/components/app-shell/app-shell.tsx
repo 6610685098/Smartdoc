@@ -206,8 +206,9 @@ export function AppShell({
         )}
 
         {/* Page Content */}
+        {/* Keep the DOCX editor's layers below the workspace header and its dropdowns. */}
         <main className={cn('min-h-0 min-w-0 flex-1', layout === 'editor'
-          ? editorControls ? 'overflow-hidden' : 'overflow-y-auto p-3 sm:p-4'
+          ? editorControls ? 'isolate overflow-hidden' : 'overflow-y-auto p-3 sm:p-4'
           : 'overflow-y-auto p-6 lg:p-8')}>
           <div className={layout === 'editor' ? 'h-full' : 'mx-auto max-w-6xl'}>{children}</div>
         </main>

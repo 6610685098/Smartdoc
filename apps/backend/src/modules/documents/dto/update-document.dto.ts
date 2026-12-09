@@ -1,4 +1,4 @@
-import { IsArray, IsEnum, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsEnum, IsInt, IsObject, IsOptional, IsString, MaxLength, Min, ValidateIf } from 'class-validator';
 import type { AstBlock, DocumentStatus, DocumentVariables, UpdateDocumentRequest } from '@smartdoc/types';
 
 const DOCUMENT_STATUSES: DocumentStatus[] = ['DRAFT', 'FINAL', 'ARCHIVED', 'TRASH'];
@@ -8,6 +8,11 @@ export class UpdateDocumentDto implements UpdateDocumentRequest {
   @IsString({ message: 'ชื่อเอกสารต้องเป็นข้อความ' })
   @MaxLength(500, { message: 'ชื่อเอกสารต้องไม่เกิน 500 ตัวอักษร' })
   title?: string;
+
+  @ValidateIf((_dto, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  expectedRevision?: number;
 
   @IsOptional()
   @IsEnum(DOCUMENT_STATUSES, {
