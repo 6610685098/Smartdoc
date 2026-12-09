@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DocxEditor, type DocxEditorRef } from '@docx-editor.dev/react';
 import '@docx-editor.dev/react/styles.css';
 import { Check, LoaderCircle, PanelRightClose, PanelRightOpen, Save, X } from 'lucide-react';
@@ -90,6 +90,24 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
     }
   }
 
+  const saveFromShortcut = useEffectEvent(() => { void save(); });
+
+  useEffect(() => {
+    if (!editable) return;
+
+    function handleSaveShortcut(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+          event.isComposing || event.key.toLowerCase() !== 's') return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) saveFromShortcut();
+    }
+
+    window.addEventListener('keydown', handleSaveShortcut, true);
+    return () => window.removeEventListener('keydown', handleSaveShortcut, true);
+  }, [editable]);
+
   return (
     <AppShell active="documents" layout="editor" editorControls={(
       <>
@@ -108,7 +126,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
             <>
               <Button type="button" size="sm" className={cn('max-sm:w-8 max-sm:px-0 sm:min-w-32',
                 isSaved && 'bg-success hover:bg-success/90')} disabled={!isReady || isSaving} onClick={save}
-                aria-label="บันทึกเอกสาร" title="บันทึกเอกสาร">
+                aria-label="บันทึกเอกสาร" aria-keyshortcuts="Control+S Meta+S" title="บันทึกเอกสาร">
                 <SaveIcon className={cn('size-4', isSaving && 'motion-safe:animate-spin',
                   isSaved && 'motion-safe:transition-transform motion-safe:starting:scale-75')} aria-hidden="true" />
                 <span className="hidden sm:inline">{isSaved ? 'บันทึกแล้ว' : isSaving ? 'กำลังบันทึก…' : 'บันทึก'}</span>
