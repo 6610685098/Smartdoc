@@ -108,6 +108,21 @@ export async function getWorkingDocx(id: string, revision: number, signal?: Abor
   return response.arrayBuffer();
 }
 
+export async function saveDocumentTitle(id: string, expectedRevision: number, title: string): Promise<number> {
+  const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, expectedRevision }),
+  });
+  const data = await response.json().catch(() => null);
+  const fallback = 'บันทึกชื่อเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+  if (!response.ok || !Number.isInteger(data?.editorRevision)) {
+    throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
+  }
+  return data.editorRevision;
+}
+
 export async function saveWorkingDocx(id: string, revision: number, title: string, bytes: ArrayBuffer): Promise<number> {
   const body = new FormData();
   body.set('revision', String(revision));

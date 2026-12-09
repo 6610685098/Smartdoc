@@ -168,6 +168,7 @@ export class DocumentsService {
           id,
           userId,
           deletedAt: null,
+          ...(dto.expectedRevision !== undefined && { editorRevision: dto.expectedRevision }),
           ...(dto.content !== undefined && { workingDocx: null }),
         },
         data: {

@@ -8,7 +8,7 @@ import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { ExportDocumentMenu } from '@/components/documents/export-document-button';
 import { Button } from '@/components/ui/button';
-import { DocumentsApiError, saveWorkingDocx } from '@/lib/documents-api';
+import { DocumentsApiError, saveDocumentTitle, saveWorkingDocx } from '@/lib/documents-api';
 import { cn } from '@/lib/utils';
 import { sarabunFonts } from './sarabun-fonts';
 
@@ -16,6 +16,8 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   const editor = useRef<DocxEditorRef>(null);
   const saving = useRef(false);
   const revision = useRef(detail.editorRevision);
+  const savedTitle = useRef(detail.title);
+  const pendingTitleSave = useRef(Promise.resolve());
   const [title, setTitle] = useState(detail.title);
   const [isReady, setIsReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -50,14 +52,35 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
     return { docx: await readEditorDocx() };
   }
 
+  function rename(value: string) {
+    if (!editable || saving.current) return;
+    pendingTitleSave.current = pendingTitleSave.current.then(async () => {
+      const nextTitle = value.trim() || savedTitle.current;
+      setTitle((current) => current === value ? nextTitle : current);
+      if (nextTitle === savedTitle.current) return;
+      try {
+        revision.current = await saveDocumentTitle(detail.id, revision.current, nextTitle);
+        savedTitle.current = nextTitle;
+        setErrorMessage(null);
+      } catch (error) {
+        setErrorMessage(error instanceof DocumentsApiError ? error.message : 'บันทึกชื่อเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      }
+    });
+  }
+
   async function save() {
     if (!editable || !isReady || saving.current) return;
     saving.current = true;
     setSaveStatus('saving');
     setErrorMessage(null);
     try {
+      await pendingTitleSave.current;
+      setErrorMessage(null);
+      const nextTitle = title.trim() || savedTitle.current;
       const bytes = await readEditorDocx();
-      revision.current = await saveWorkingDocx(detail.id, revision.current, title, bytes);
+      revision.current = await saveWorkingDocx(detail.id, revision.current, nextTitle, bytes);
+      savedTitle.current = nextTitle;
+      setTitle(nextTitle);
       setSaveStatus('saved');
     } catch (error) {
       setSaveStatus('idle');
@@ -72,6 +95,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
       <>
         <input aria-label="ชื่อเอกสาร" title={title} value={title}
           onChange={(event) => { setTitle(event.target.value); clearSaveConfirmation(); setErrorMessage(null); }}
+          onBlur={(event) => rename(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (!editable || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
             event.preventDefault();
