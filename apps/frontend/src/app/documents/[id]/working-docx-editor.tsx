@@ -114,7 +114,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   return (
     <AppShell active="documents" layout="editor" editorControls={(
       <>
-        <div className="flex min-w-0 flex-[1_1_0%] items-center rounded-md px-1.5 focus-within:ring-1 focus-within:ring-ring lg:flex-[0_1_auto]">
+        <div className={cn('flex min-w-0 flex-[1_1_0%] items-center rounded-md px-1.5 focus-within:ring-1 focus-within:ring-ring lg:flex-[0_1_auto]', styles.headerText)}>
           <input aria-label="ชื่อเอกสาร" title={title} value={title}
           onChange={(event) => { setTitle(event.target.value); clearSaveConfirmation(); setErrorMessage(null); }}
           onBlur={(event) => rename(event.currentTarget.value)}
@@ -128,7 +128,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
           {!/\.docx$/i.test(title.trim()) && <span aria-hidden="true" className="ml-1 shrink-0 text-xs text-muted-foreground">.docx</span>}
         </div>
         <div ref={setMenuHost} className={cn('docx-editor order-last min-w-0 basis-full empty:hidden lg:order-none lg:basis-72', styles.menuHost)} />
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className={cn('ml-auto flex shrink-0 items-center gap-1 sm:gap-2', styles.headerText)}>
           {editable && (
             <>
               <Button type="button" size="sm" className={cn('max-sm:w-8 max-sm:px-0 sm:min-w-32',

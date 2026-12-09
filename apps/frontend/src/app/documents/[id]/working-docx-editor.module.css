@@ -1,3 +1,34 @@
+@font-face {
+  font-family: 'Editor Sarabun Thai';
+  src: url('/fonts/sarabun-ui/thai-400.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B;
+}
+
+@font-face {
+  font-family: 'Editor Sarabun Thai';
+  src: url('/fonts/sarabun-ui/thai-600.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B;
+}
+
+@font-face {
+  font-family: 'Editor Sarabun Thai';
+  src: url('/fonts/sarabun-ui/thai-700.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B;
+}
+
+.headerText {
+  font-family: 'Editor Sarabun Thai', var(--font-geist-sans), system-ui, sans-serif;
+}
+
 .surface:global(.docx-editor) {
   --doc-bg: var(--color-muted);
   --doc-font-ui: var(--font-sans);
@@ -24,9 +55,9 @@
   border-radius: 0.875rem;
   background: var(--color-card);
   box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
-  font-family: var(--font-sans);
 }
 
+.surface:global(.docx-editor) :global(.docx-toolbar),
 .menuHost :global(.docx-menubar) {
-  font-family: var(--font-sans);
+  font-family: 'Editor Sarabun Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
 }
