@@ -72,6 +72,11 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
       <>
         <input aria-label="ชื่อเอกสาร" title={title} value={title}
           onChange={(event) => { setTitle(event.target.value); clearSaveConfirmation(); setErrorMessage(null); }}
+          onKeyDown={(event) => {
+            if (!editable || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.currentTarget.blur();
+          }}
           maxLength={500} readOnly={!editable} disabled={isSaving}
           className="min-w-0 w-full max-w-lg flex-1 rounded-md border border-transparent px-2 py-1.5 text-sm font-semibold text-foreground hover:border-border focus:border-ring focus:outline-none sm:px-3 sm:text-base" />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
