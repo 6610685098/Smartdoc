@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { DocxEditor, type DocxEditorRef } from '@docx-editor.dev/react';
+import { createPortal } from 'react-dom';
+import { DocxEditor, useTranslation, type DocxEditorRef } from '@docx-editor.dev/react';
 import '@docx-editor.dev/react/styles.css';
 import { Check, LoaderCircle, PanelRightClose, PanelRightOpen, Save, X } from 'lucide-react';
 import type { DocumentDto } from '@smartdoc/types';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { DocumentsApiError, saveDocumentTitle, saveWorkingDocx } from '@/lib/documents-api';
 import { cn } from '@/lib/utils';
 import { sarabunFonts } from './sarabun-fonts';
+import styles from './working-docx-editor.module.css';
 
 export default function WorkingDocxEditor({ detail, source }: { detail: DocumentDto; source: ArrayBuffer }) {
   const editor = useRef<DocxEditorRef>(null);
@@ -19,6 +21,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   const savedTitle = useRef(detail.title);
   const pendingTitleSave = useRef(Promise.resolve());
   const [title, setTitle] = useState(detail.title);
+  const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [isAgentPanelOpen, setIsAgentPanelOpen] = useState(true);
@@ -111,7 +114,8 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   return (
     <AppShell active="documents" layout="editor" editorControls={(
       <>
-        <input aria-label="ชื่อเอกสาร" title={title} value={title}
+        <div className="flex min-w-0 flex-[1_1_0%] items-center rounded-md px-1.5 focus-within:ring-1 focus-within:ring-ring lg:flex-[0_1_auto]">
+          <input aria-label="ชื่อเอกสาร" title={title} value={title}
           onChange={(event) => { setTitle(event.target.value); clearSaveConfirmation(); setErrorMessage(null); }}
           onBlur={(event) => rename(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -120,7 +124,10 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
             event.currentTarget.blur();
           }}
           maxLength={500} readOnly={!editable} disabled={isSaving}
-          className="min-w-0 w-full max-w-lg flex-1 rounded-md border border-transparent px-2 py-1.5 text-sm font-semibold text-foreground hover:border-border focus:border-ring focus:outline-none sm:px-3 sm:text-base" />
+            className="w-full min-w-0 py-1.5 text-sm font-semibold text-foreground outline-none lg:max-w-64 lg:[field-sizing:content]" />
+          {!/\.docx$/i.test(title.trim()) && <span aria-hidden="true" className="ml-1 shrink-0 text-xs text-muted-foreground">.docx</span>}
+        </div>
+        <div ref={setMenuHost} className={cn('docx-editor order-last min-w-0 basis-full empty:hidden lg:order-none lg:basis-72', styles.menuHost)} />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           {editable && (
             <>
@@ -148,21 +155,22 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
         </div>
       </>
     )}>
-      <div className="flex h-full min-w-0">
-        <section aria-label="ตัวแก้ไขเอกสาร" className="flex min-w-0 flex-1 flex-col bg-background">
+      <div className="flex h-full min-w-0 bg-muted">
+        <section aria-label="ตัวแก้ไขเอกสาร" className="flex min-w-0 flex-1 flex-col">
           {errorMessage && (
             <p role="alert" className="shrink-0 border-b bg-destructive-soft px-3 py-2 text-sm text-destructive sm:px-4">
               {errorMessage}
             </p>
           )}
-          {/* Keep the packaged menu while Smartdoc renders the document title in its header. */}
-          <div className="min-h-0 min-w-0 flex-1 overflow-hidden [&_span:has(+.docx-menubar)]:hidden">
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
             <DocxEditor ref={editor} document={source} title={title} fonts={sarabunFonts} mode={editable ? 'edit' : 'view'} onSave={save}
+              className={styles.surface} menu={false}
+              renderTitleBarLeft={() => menuHost && createPortal(<EditorMenu title={title} onSave={save} />, menuHost)}
               onReady={() => setIsReady(true)} onChange={clearSaveConfirmation} />
           </div>
         </section>
         <aside id="editor-agent-panel" aria-labelledby="editor-agent-title" hidden={!isAgentPanelOpen}
-          className={cn('hidden w-64 shrink-0 overflow-y-auto border-l border-border bg-card xl:w-72',
+          className={cn('my-2 mr-3 hidden w-[clamp(15rem,22vw,22rem)] shrink-0 overflow-y-auto rounded-2xl bg-card shadow-sm ring-1 ring-border',
             isAgentPanelOpen && 'lg:block')}>
           <AgentPanelContent titleId="editor-agent-title" />
         </aside>
@@ -172,10 +180,15 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   );
 }
 
+function EditorMenu({ title, onSave }: { title: string; onSave: () => void }) {
+  const { t } = useTranslation();
+  return <DocxEditor.Menu t={(key) => t(key as Parameters<typeof t>[0])} fileName={title} onSave={onSave} />;
+}
+
 function AgentPanelContent({ titleId, onClose }: { titleId: string; onClose?: () => void }) {
   return (
     <>
-      <div className="flex h-12 items-center justify-between border-b border-border px-4">
+      <div className="mx-3 mt-3 flex min-h-10 items-center justify-between rounded-lg bg-muted px-3">
         <h2 id={titleId} className="text-sm font-semibold">Agent</h2>
         {onClose && (
           <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="ปิดแผง Agent">
@@ -204,7 +217,7 @@ function AgentDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <dialog ref={drawer} onClose={onClose} aria-labelledby="editor-agent-drawer-title"
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-80 max-w-[85vw] overflow-y-auto border-l border-border bg-card text-foreground shadow-xl backdrop:bg-foreground/30">
+      className="fixed inset-y-2 right-2 left-auto m-0 h-[calc(100dvh-1rem)] max-h-none w-80 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl bg-card text-foreground shadow-xl backdrop:bg-foreground/30">
       <AgentPanelContent titleId="editor-agent-drawer-title" onClose={() => drawer.current?.close()} />
     </dialog>
   );

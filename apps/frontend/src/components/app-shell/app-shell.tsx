@@ -144,7 +144,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header */}
         {layout === 'editor' ? (
-          <header className="relative z-10 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-2 sm:gap-3 sm:px-4">
+          <header className="relative z-10 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-muted px-2 py-1.5 sm:px-4 lg:flex-nowrap">
             <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
               aria-label="เปิดเมนูหลัก" aria-haspopup="dialog" onClick={() => navigation.current?.showModal()}>
               <Menu className="size-4" aria-hidden="true" />
