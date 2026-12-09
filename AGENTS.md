@@ -141,3 +141,17 @@ optimistic-mendel/
   - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `chore`
   - ตัวอย่าง: `feat(backend): implement refresh token endpoint`, `fix(frontend): handle empty document state`
 
+## Agent skills
+
+### Issue tracker
+
+Use GitHub Issues for specs and tickets. See `docs/agents/issue-tracker.md` when publishing or fetching work.
+
+### Triage labels
+
+See `docs/agents/triage-labels.md` when assigning a triage status.
+
+### Domain docs
+
+Smartdoc uses a single context. See `docs/agents/domain.md` when defining terms or making architecture decisions.
+
