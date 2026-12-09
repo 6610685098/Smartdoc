@@ -11,5 +11,8 @@
     "build": "bun --filter \"*\" build",
     "test": "bun --filter \"*\" test",
     "lint": "bun --filter \"*\" lint"
+  },
+  "patchedDependencies": {
+    "@docx-editor.dev/core@2.43.0": "patches/@docx-editor.dev%2Fcore@2.43.0.patch"
   }
 }
