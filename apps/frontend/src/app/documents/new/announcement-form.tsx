@@ -19,7 +19,7 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
     event.preventDefault();
     if (creating.current) return;
     const form = event.currentTarget;
-    const trimmed = { agency: values.agency.trim(), subject: values.subject.trim() };
+    const trimmed = { agency: values.agency.trim(), subject: values.subject.trim(), body: values.body };
     const errors = {
       agency: trimmed.agency ? undefined : 'กรุณากรอกหน่วยงานผู้ออกประกาศ',
       subject: trimmed.subject ? undefined : 'กรุณากรอกเรื่อง',
@@ -80,6 +80,23 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
             </div>
           );
         })}
+        <div className="space-y-2">
+          <label htmlFor="body" className="block text-sm font-semibold">
+            {template.variableDefinitions.find(({ key }) => key === 'body')?.label ?? 'ข้อความ'}
+          </label>
+          <textarea
+            className="w-full rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            id="body"
+            name="body"
+            rows={5}
+            disabled={isCreating}
+            value={values.body ?? ''}
+            onChange={(event) => {
+              const body = event.currentTarget.value;
+              setValues((current) => ({ ...current, body }));
+            }}
+          />
+        </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={isCreating}>{isCreating ? 'กำลังสร้างประกาศ...' : 'สร้างประกาศ'}</Button>
