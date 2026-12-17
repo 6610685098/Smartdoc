@@ -186,6 +186,68 @@ describe('Document ownership over HTTP', () => {
     }
   });
 
+  it('rejects fields that cannot round trip as single-line DOCX text', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const route = `${documentsPath}/templates/${template.id}`;
+    for (const separator of ['\r', '\n', '\uD800', '\uDC00', '\uFFFD', '\u0000']) {
+      const invalid = `A${separator}B`;
+      await client.post(route).send({ agency: invalid, subject: 'Test subject' }).expect(400);
+      await client.post(route).send({ agency: 'Test agency', subject: invalid }).expect(400);
+    }
+    const list = await client.get(documentsPath).expect(200);
+    expect(list.body).toEqual([]);
+
+    const agency = 'หน่วยงาน 𠀋';
+    const subject = 'เรื่องทดสอบ 😀';
+    const { body: draft } = await client.post(route).send({ agency, subject }).expect(201);
+    const { body: detail } = await client.get(`${documentsPath}/${draft.id}`).expect(200);
+    expect(detail.title).toBe(subject);
+    expect(detail.variables.values).toEqual({ agency, subject });
+    expect(detail.content.map((block: { content: string }) => block.content)).toEqual(
+      expect.arrayContaining([`ประกาศ ${agency}`, `เรื่อง ${subject}`]),
+    );
+  });
+
+  it('requires the dedicated Announcement endpoint regardless of template UUID casing', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const upperCaseId = template.id.toUpperCase();
+    for (const templateId of [template.id, upperCaseId]) {
+      await client.post(documentsPath).send({ documentTypeId: template.documentTypeId, templateId }).expect(400);
+    }
+    const list = await client.get(documentsPath).expect(200);
+    expect(list.body).toEqual([]);
+    const { body: draft } = await client.post(`${documentsPath}/templates/${upperCaseId}`)
+      .send({ agency: 'Test agency', subject: 'Test subject' }).expect(201);
+    const detail = await client.get(`${documentsPath}/${draft.id}`).expect(200);
+    expect(detail.body).toMatchObject({ templateId: template.id, title: 'Test subject' });
+  });
+
+  it('keeps the Announcement template unavailable when required field definitions are malformed', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    if (!prisma) throw new Error('Expected the database to be initialized');
+
+    await prisma.template.update({
+      where: { id: template.id },
+      data: { variableDefinitions: [null, template.variableDefinitions[1]] },
+    });
+    try {
+      const unavailable = await client.get(`${documentsPath}/announcement-template`).expect(200);
+      expect(unavailable.text).toBe('');
+      await client.post(`${documentsPath}/templates/${template.id}`)
+        .send({ agency: 'Test agency', subject: 'Test subject' }).expect(404);
+      const list = await client.get(documentsPath).expect(200);
+      expect(list.body).toEqual([]);
+    } finally {
+      await prisma.template.update({
+        where: { id: template.id },
+        data: { variableDefinitions: template.variableDefinitions },
+      });
+    }
+  });
+
   it('atomically stores a DOCX and stable AST, and rejects stale or invalid saves', async () => {
     const owner = await signIn();
     const other = await signIn();

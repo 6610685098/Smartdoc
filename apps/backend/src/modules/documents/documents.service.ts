@@ -44,7 +44,7 @@ export class DocumentsService {
   }
 
   async getAnnouncementTemplate() {
-    return this.prisma.template.findUnique({
+    const template = await this.prisma.template.findUnique({
       where: {
         id: ANNOUNCEMENT_TEMPLATE_ID,
         isSystem: true,
@@ -61,16 +61,13 @@ export class DocumentsService {
         variableDefinitions: true,
       },
     });
+    return template && matchesAnnouncementVariables(template.variableDefinitions) ? template : null;
   }
 
   async createAnnouncement(userId: string, templateId: string, dto: CreateAnnouncementDto) {
     const template = await this.getAnnouncementTemplate();
-    if (!template || templateId !== template.id) {
+    if (!template || templateId.toLowerCase() !== template.id) {
       throw new NotFoundException('ไม่พบเทมเพลตประกาศที่พร้อมใช้งาน');
-    }
-
-    if (!matchesAnnouncementVariables(template.variableDefinitions)) {
-      throw new ServiceUnavailableException('แบบฟอร์มประกาศยังไม่พร้อมใช้งาน กรุณาลองใหม่อีกครั้ง');
     }
 
     const values = { agency: dto.agency, subject: dto.subject };
@@ -93,7 +90,7 @@ export class DocumentsService {
   }
 
   async create(userId: string, dto: CreateDocumentDto) {
-    if (dto.templateId === ANNOUNCEMENT_TEMPLATE_ID) {
+    if (dto.templateId?.toLowerCase() === ANNOUNCEMENT_TEMPLATE_ID) {
       throw new BadRequestException('กรุณากรอกข้อมูลผ่านแบบฟอร์มประกาศ');
     }
 

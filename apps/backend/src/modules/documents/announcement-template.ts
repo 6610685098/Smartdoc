@@ -14,6 +14,7 @@ export function matchesAnnouncementVariables(definitions: unknown): boolean {
       definition?.key === expected.key
       && definition.type === expected.type
       && definition.required === expected.required
-      && typeof definition.label === 'string',
+      && typeof definition.label === 'string'
+      && definition.label.trim().length > 0,
     ));
 }
