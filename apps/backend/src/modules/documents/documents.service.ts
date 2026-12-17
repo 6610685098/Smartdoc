@@ -74,6 +74,9 @@ export class DocumentsService {
       agency: dto.agency,
       subject: dto.subject,
       ...(dto.body !== undefined && { body: dto.body }),
+      ...(dto.date && { date: { year: dto.date.year, month: dto.date.month, day: dto.date.day } }),
+      ...(dto.signerName && { signerName: dto.signerName }),
+      ...(dto.position && { position: dto.position }),
     };
     const workingDocx = await renderAnnouncementDocx(values);
     const content = projectWorkingDocx(workingDocx, [], false);

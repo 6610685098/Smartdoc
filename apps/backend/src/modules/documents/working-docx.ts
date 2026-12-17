@@ -50,7 +50,10 @@ function children(element: Element, name?: string): Element[] {
   );
 }
 
-export async function renderAnnouncementDocx({ agency, subject, body }: CreateAnnouncementRequest) {
+const thaiMonth = new Intl.DateTimeFormat('th-TH', { month: 'long', timeZone: 'UTC' });
+const handwrittenDaySpace = '\u00a0'.repeat(8);
+
+export async function renderAnnouncementDocx({ agency, subject, body, date, signerName, position }: CreateAnnouncementRequest) {
   const bytes = await readFile(new URL('./announcement.docx', import.meta.url));
   const { parsed, body: wordBody } = readBody(bytes);
   const paragraphs = new Map(
@@ -105,6 +108,14 @@ export async function renderAnnouncementDocx({ agency, subject, body }: CreateAn
     }
     for (const slot of slots) wordBody.removeChild(slot);
   }
+
+  if (date) {
+    const monthAndYear = `${thaiMonth.format(Date.UTC(2000, date.month - 1, 1))} ${date.year + 543}`;
+    const day = date.day === null ? handwrittenDaySpace : ` ${date.day} `;
+    replacePlaceholder('49CA6854', '…', day + monthAndYear);
+  }
+  if (signerName) replacePlaceholder('14CF1F26', '…', signerName);
+  if (position) replacePlaceholder('68EA9E9D', '(ตำแหน่ง)', ` ${position}`);
 
   const parts = unzipSync(bytes);
   parts[bodyPath] = strToU8(new XMLSerializer().serializeToString(parsed));

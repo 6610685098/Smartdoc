@@ -6,6 +6,9 @@ export const announcementVariables = [
   { key: 'agency', label: 'ประกาศ', type: 'STRING', required: true },
   { key: 'subject', label: 'เรื่อง', type: 'STRING', required: true },
   { key: 'body', label: 'ข้อความ', type: 'STRING', required: false },
+  { key: 'date', label: 'วันที่', type: 'DATE', required: false },
+  { key: 'signerName', label: 'ชื่อจริง', type: 'STRING', required: false },
+  { key: 'position', label: 'ตำแหน่ง', type: 'STRING', required: false },
 ] satisfies VariableDefinition[];
 
 export function matchesAnnouncementVariables(definitions: unknown): boolean {

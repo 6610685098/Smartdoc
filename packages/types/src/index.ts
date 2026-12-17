@@ -89,7 +89,7 @@ export interface VariableDefinition {
 
 export interface DocumentVariables {
   definitions: VariableDefinition[];
-  values: Record<string, string | number | boolean | null>;
+  values: Record<string, string | number | boolean | AnnouncementDateValue | null>;
 }
 
 // ====================================================
@@ -151,10 +151,20 @@ export interface TemplateSummaryDto {
   thumbnailUrl?: string | null;
 }
 
+export type AnnouncementDateValue = {
+  /** Gregorian year. A null day represents a month and year with a handwritten day slot. */
+  year: number;
+  month: number;
+  day: number | null;
+};
+
 export interface CreateAnnouncementRequest {
   agency: string;
   subject: string;
   body?: string;
+  date?: AnnouncementDateValue;
+  signerName?: string;
+  position?: string;
 }
 
 export interface AnnouncementTemplateDto extends TemplateSummaryDto {
