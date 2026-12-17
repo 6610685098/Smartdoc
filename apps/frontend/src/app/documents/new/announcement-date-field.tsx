@@ -3,9 +3,6 @@ import type { AnnouncementDateValue } from '@smartdoc/types';
 import { Button } from '@/components/ui/button';
 
 const thaiMonth = new Intl.DateTimeFormat('th-TH', { month: 'long', timeZone: 'UTC' });
-const thaiDate = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {
-  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-});
 const months = Array.from({ length: 12 }, (_, index) => thaiMonth.format(Date.UTC(2000, index, 1)));
 const control = 'rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -46,6 +43,7 @@ export function AnnouncementDateField({ label, disabled, error, onChange }: {
   const [calendarDate, setCalendarDate] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
+  const calendar = fromCalendar(calendarDate);
 
   return (
     <fieldset className="space-y-2" disabled={disabled} aria-describedby={error ? 'date-error' : undefined}>
@@ -104,8 +102,10 @@ export function AnnouncementDateField({ label, disabled, error, onChange }: {
           }}>ล้างวันที่</Button>
         )}
       </div>
-      {mode === 'calendar' && fromCalendar(calendarDate) && (
-        <p className="text-sm text-muted-foreground">{thaiDate.format(new Date(calendarDate))}</p>
+      {mode === 'calendar' && calendar && (
+        <p className="text-sm text-muted-foreground">
+          {`${calendar.day} ${months[calendar.month - 1]} ${calendar.year + 543}`}
+        </p>
       )}
       {error && <p id="date-error" className="text-sm text-destructive">{error}</p>}
     </fieldset>
