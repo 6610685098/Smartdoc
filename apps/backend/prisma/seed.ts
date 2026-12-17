@@ -50,6 +50,20 @@ try {
         : field
     )) : undefined;
 
+    for (const [index, expected] of announcementVariables.entries()) {
+      if (expected.required || !updatedDefinitions) continue;
+      const hasKey = (field: unknown, key: string) =>
+        field !== null && typeof field === 'object' && 'key' in field && field.key === key;
+      if (updatedDefinitions.some((field) => hasKey(field, expected.key))) continue;
+
+      // Insert before any later standard field while preserving existing field metadata and order.
+      const laterFields = announcementVariables.slice(index + 1);
+      const insertAt = updatedDefinitions.findIndex((field) =>
+        laterFields.some(({ key }) => hasKey(field, key)),
+      );
+      updatedDefinitions.splice(insertAt === -1 ? updatedDefinitions.length : insertAt, 0, expected);
+    }
+
     const hasUpdatedDefinitions = Array.isArray(definitions)
       && updatedDefinitions?.some((field, index) => field !== definitions[index]);
     if (announcementTemplate.title !== announcementTitle || hasUpdatedDefinitions) {
