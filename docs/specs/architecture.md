@@ -97,15 +97,25 @@ sequenceDiagram
     participant Backend as NestJS API
     participant DB as PostgreSQL
 
-    User->>Frontend: Select Document Type & Template
-    Frontend->>Backend: POST /documents (templateId, title)
-    Backend->>DB: Query Template (default_content, variable_definitions)
-    DB-->>Backend: Return Template Data
-    Backend->>Backend: Freeze Variable Definitions & Initialize Content AST
-    Backend->>DB: INSERT into documents (content, variables, status='DRAFT')
-    DB-->>Backend: Return Created Document
-    Backend-->>Frontend: Return Document (id, content, variables)
-    Frontend->>User: Render Split-Screen Editor
+    alt Announcement
+        Frontend->>Backend: GET /api/documents/announcement-template
+        Backend->>DB: Find active system template and active document type
+        Backend-->>Frontend: Return template and form definitions
+        User->>Frontend: Select Announcement and submit agency and subject
+        Frontend->>Backend: POST /api/documents/templates/:templateId (agency, subject)
+        Backend->>DB: Resolve the active Announcement template and its type
+        Backend->>Backend: Validate fields and fill the original Announcement DOCX
+        Backend->>Backend: Project AST from working DOCX and freeze form definitions and values
+        Backend->>DB: Insert owned DRAFT with subject, working DOCX, AST, and snapshot in one write
+        Backend-->>Frontend: Return document ID
+    else Blank Document
+        User->>Frontend: Select Blank Document
+        Frontend->>Backend: POST /api/documents/blank
+        Backend->>DB: Resolve the active general document type and insert owned DRAFT
+        Backend-->>Frontend: Return created document
+    end
+    Frontend->>Backend: Open returned document and load its working DOCX
+    Frontend->>User: Render Document Editor
 ```
 
 ### 4.2 AI Side Chat & Block Revision Flow
