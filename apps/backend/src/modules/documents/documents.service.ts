@@ -70,7 +70,11 @@ export class DocumentsService {
       throw new NotFoundException('ไม่พบเทมเพลตประกาศที่พร้อมใช้งาน');
     }
 
-    const values = { agency: dto.agency, subject: dto.subject };
+    const values = {
+      agency: dto.agency,
+      subject: dto.subject,
+      ...(dto.body !== undefined && { body: dto.body }),
+    };
     const workingDocx = await renderAnnouncementDocx(values);
     const content = projectWorkingDocx(workingDocx, [], false);
 

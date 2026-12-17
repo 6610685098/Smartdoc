@@ -154,6 +154,7 @@ export interface TemplateSummaryDto {
 export interface CreateAnnouncementRequest {
   agency: string;
   subject: string;
+  body?: string;
 }
 
 export interface AnnouncementTemplateDto extends TemplateSummaryDto {

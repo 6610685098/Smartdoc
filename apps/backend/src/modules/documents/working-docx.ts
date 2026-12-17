@@ -50,11 +50,11 @@ function children(element: Element, name?: string): Element[] {
   );
 }
 
-export async function renderAnnouncementDocx({ agency, subject }: CreateAnnouncementRequest) {
+export async function renderAnnouncementDocx({ agency, subject, body }: CreateAnnouncementRequest) {
   const bytes = await readFile(new URL('./announcement.docx', import.meta.url));
-  const { parsed, body } = readBody(bytes);
+  const { parsed, body: wordBody } = readBody(bytes);
   const paragraphs = new Map(
-    children(body, 'p').map((paragraph) => [paragraph.getAttributeNS(word14, 'paraId'), paragraph]),
+    children(wordBody, 'p').map((paragraph) => [paragraph.getAttributeNS(word14, 'paraId'), paragraph]),
   );
   // Word paragraph IDs identify the slots in the supplied Announcement asset.
   function paragraph(id: string) {
@@ -71,6 +71,40 @@ export async function renderAnnouncementDocx({ agency, subject }: CreateAnnounce
 
   replacePlaceholder('1FCE9990', '…', agency);
   replacePlaceholder('53E5DE23', '…', subject);
+
+  if (body?.trim()) {
+    // The first body slot carries the template's first-line indent and paragraph spacing.
+    const slots = ['56F97B82', '3C03FF32', '0061FA42'].map(paragraph);
+    const firstSlot = slots[0];
+    const template = firstSlot.cloneNode(true) as Element;
+    const [markerRun, bodyRun] = children(template, 'r');
+    template.removeChild(markerRun);
+    const runTemplate = bodyRun.cloneNode(true) as Element;
+    template.removeChild(bodyRun);
+
+    let nextIndex = 0;
+    for (const text of body.split(/\r\n|\r|\n/)) {
+      const editable = template.cloneNode(true) as Element;
+      let id: string;
+      do {
+        id = legacyParaId(nextIndex++);
+      } while (paragraphs.has(id));
+      editable.setAttributeNS(word14, 'w14:paraId', id);
+      const run = runTemplate.cloneNode(true) as Element;
+      const textNode = children(run, 't')[0];
+      run.removeChild(textNode);
+      text.split('\t').forEach((segment, index) => {
+        if (index) run.appendChild(parsed.createElementNS(word, 'w:tab'));
+        const node = textNode.cloneNode(false) as Element;
+        node.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+        node.textContent = segment;
+        run.appendChild(node);
+      });
+      editable.appendChild(run);
+      wordBody.insertBefore(editable, firstSlot);
+    }
+    for (const slot of slots) wordBody.removeChild(slot);
+  }
 
   const parts = unzipSync(bytes);
   parts[bodyPath] = strToU8(new XMLSerializer().serializeToString(parsed));

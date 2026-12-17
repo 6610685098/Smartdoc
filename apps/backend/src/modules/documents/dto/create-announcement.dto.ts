@@ -1,11 +1,15 @@
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 import type { CreateAnnouncementRequest } from '@smartdoc/types';
 
 // Match a single line of XML text without characters normalized by the DOCX parser.
 // The Unicode flag keeps valid supplementary characters outside the surrogate range.
 // eslint-disable-next-line no-control-regex -- Control characters are intentionally rejected.
 const docxText = /^[^\u0000-\u001F\u0085\u2028\u2029\uD800-\uDFFF\uFFFD-\uFFFF]*$/u;
+
+// Allow CR, LF and tabs so pasted multiline text can be represented in Word.
+// eslint-disable-next-line no-control-regex -- Unsupported XML characters are intentionally rejected.
+const docxBodyText = /^[^\u0000-\u0008\u000B\u000C\u000E-\u001F\u0085\u2028\u2029\uD800-\uDFFF\uFFFD-\uFFFF]*$/u;
 
 export class CreateAnnouncementDto implements CreateAnnouncementRequest {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -21,4 +25,9 @@ export class CreateAnnouncementDto implements CreateAnnouncementRequest {
   @Matches(docxText, { message: 'เรื่องมีอักขระที่ไม่รองรับ' })
   @MaxLength(500, { message: 'เรื่องต้องไม่เกิน 500 ตัวอักษร' })
   subject!: string;
+
+  @ValidateIf((_: CreateAnnouncementDto, value: unknown) => value !== undefined)
+  @IsString({ message: 'กรุณากรอกข้อความเป็นตัวอักษร' })
+  @Matches(docxBodyText, { message: 'ข้อความมีอักขระที่ไม่รองรับ' })
+  body?: string;
 }

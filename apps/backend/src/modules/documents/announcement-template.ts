@@ -5,6 +5,7 @@ export const ANNOUNCEMENT_TEMPLATE_ID = '57649711-78d5-4cf8-a96b-f344a80077fd';
 export const announcementVariables = [
   { key: 'agency', label: 'ประกาศ', type: 'STRING', required: true },
   { key: 'subject', label: 'เรื่อง', type: 'STRING', required: true },
+  { key: 'body', label: 'ข้อความ', type: 'STRING', required: false },
 ] satisfies VariableDefinition[];
 
 export function matchesAnnouncementVariables(definitions: unknown): boolean {
