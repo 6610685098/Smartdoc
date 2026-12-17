@@ -101,10 +101,11 @@ sequenceDiagram
         Frontend->>Backend: GET /api/documents/announcement-template
         Backend->>DB: Find active system template and active document type
         Backend-->>Frontend: Return template and form definitions
-        User->>Frontend: Select ประกาศทั่วไป and submit ประกาศ (agency) and เรื่อง (subject)
-        Frontend->>Backend: POST /api/documents/templates/:templateId (agency, subject)
+        User->>Frontend: Select ประกาศทั่วไป and enter agency, subject, and optional body, date, signer name and position
+        Frontend->>Backend: POST /api/documents/templates/:templateId
         Backend->>DB: Resolve the active Announcement template and its type
-        Backend->>Backend: Validate both required fields and fill their two slots in the original DOCX
+        Backend->>Backend: Validate form values and fill the corresponding slots in the original DOCX
+        Backend->>Backend: Preserve placeholders for omitted optional fields
         Backend->>Backend: Project AST from working DOCX and freeze form definitions and values
         Backend->>DB: Insert owned DRAFT with subject, working DOCX, AST, and snapshot in one write
         Backend-->>Frontend: Return document ID
@@ -117,6 +118,8 @@ sequenceDiagram
     Frontend->>Backend: Open returned document and load its working DOCX
     Frontend->>User: Render Document Editor
 ```
+
+When updating a database already seeded with the two-field Announcement template from #17, run `bunx prisma db seed` from `apps/backend` against that database. The seed adds the four optional field definitions to the system template. Saved documents keep their original DOCX, AST, and variable snapshots.
 
 ### 4.2 AI Side Chat & Block Revision Flow
 ```mermaid
