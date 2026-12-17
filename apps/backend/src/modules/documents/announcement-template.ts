@@ -3,7 +3,7 @@ import type { VariableDefinition } from '@smartdoc/types';
 export const ANNOUNCEMENT_CODE = 'ANNOUNCEMENT';
 export const ANNOUNCEMENT_TEMPLATE_ID = '57649711-78d5-4cf8-a96b-f344a80077fd';
 export const announcementVariables = [
-  { key: 'agency', label: 'หน่วยงานผู้ออกประกาศ', type: 'STRING', required: true },
+  { key: 'agency', label: 'ประกาศ', type: 'STRING', required: true },
   { key: 'subject', label: 'เรื่อง', type: 'STRING', required: true },
 ] satisfies VariableDefinition[];
 

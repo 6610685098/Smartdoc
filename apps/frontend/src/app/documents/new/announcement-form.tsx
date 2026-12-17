@@ -54,7 +54,7 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
           const label = (Array.isArray(template.variableDefinitions)
             ? template.variableDefinitions.find(({ key }) => key === field)?.label
             : undefined)
-            ?? (field === 'agency' ? 'หน่วยงานผู้ออกประกาศ' : 'เรื่อง');
+            ?? (field === 'agency' ? 'ประกาศ' : 'เรื่อง');
           return (
             <div key={field} className="space-y-2">
               <label htmlFor={field} className="block text-sm font-semibold">{label}</label>

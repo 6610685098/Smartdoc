@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -117,11 +119,11 @@ describe('Document ownership over HTTP', () => {
     const other = await signIn();
     const { body: template } = await owner.client.get(`${documentsPath}/announcement-template`).expect(200);
     expect(template).toMatchObject({
-      title: 'ประกาศ',
+      title: 'ประกาศทั่วไป',
       documentType: { code: 'ANNOUNCEMENT', nameTh: 'ประกาศ' },
       variableDefinitions: [
-        { key: 'agency', required: true },
-        { key: 'subject', required: true },
+        { key: 'agency', label: 'ประกาศ', required: true },
+        { key: 'subject', label: 'เรื่อง', required: true },
       ],
     });
     const route = `${documentsPath}/templates/${template.id}`;
@@ -150,7 +152,7 @@ describe('Document ownership over HTTP', () => {
       },
     });
     expect(doc.body.content.map((block: { content: string }) => block.content)).toEqual(
-      expect.arrayContaining(['ประกาศ หน่วยงาน ก', 'เรื่อง งานวิจัย & พัฒนา <ทดสอบ>', 'ประกาศ ณ วันที่']),
+      expect.arrayContaining(['ประกาศหน่วยงาน ก', 'เรื่อง งานวิจัย & พัฒนา <ทดสอบ>']),
     );
     await other.client.get(`${documentsPath}/${created.id}`).expect(403);
     await other.client.get(`${documentsPath}/${created.id}/docx?revision=0`).expect(403);
@@ -162,11 +164,23 @@ describe('Document ownership over HTTP', () => {
         res.on('end', () => done(null, Buffer.concat(chunks)));
         res.on('error', done);
       }).expect(200);
-    const parts = unzipSync(docx.body);
-    expect(Object.keys(parts).some((name) => name.startsWith('word/media/'))).toBe(true);
-    expect(strFromU8(parts['word/document.xml'])).not.toContain('…');
-    expect(doc.body.content.slice(3, 6).map((block: { content: string }) => block.content))
-      .toEqual(['-----------------------------------', '', 'ประกาศ ณ วันที่']);
+    const generated = unzipSync(docx.body);
+    const source = unzipSync(await readFile(
+      new URL('../src/modules/documents/announcement.docx', import.meta.url),
+    ));
+    const bodyPath = 'word/document.xml';
+    const originalXml = strFromU8(source[bodyPath]);
+    const expectedXml = originalXml
+      .replace(/<w:t>…+<\/w:t>/, '<w:t>หน่วยงาน ก</w:t>')
+      .replace(/<w:t>…+<\/w:t>/, '<w:t>งานวิจัย &amp; พัฒนา &lt;ทดสอบ&gt;</w:t>');
+    const canonicalXml = new XMLSerializer().serializeToString(
+      new DOMParser().parseFromString(expectedXml, 'application/xml'),
+    );
+    expect(strFromU8(generated[bodyPath])).toBe(canonicalXml);
+    expect(Object.keys(generated).sort()).toEqual(Object.keys(source).sort());
+    for (const path of Object.keys(source).filter((path) => path !== bodyPath)) {
+      expect(generated[path]).toEqual(source[path]);
+    }
 
     if (!prisma) throw new Error('Expected the database to be initialized');
     await prisma.template.update({
@@ -205,7 +219,7 @@ describe('Document ownership over HTTP', () => {
     expect(detail.title).toBe(subject);
     expect(detail.variables.values).toEqual({ agency, subject });
     expect(detail.content.map((block: { content: string }) => block.content)).toEqual(
-      expect.arrayContaining([`ประกาศ ${agency}`, `เรื่อง ${subject}`]),
+      expect.arrayContaining([`ประกาศ${agency}`, `เรื่อง ${subject}`]),
     );
   });
 

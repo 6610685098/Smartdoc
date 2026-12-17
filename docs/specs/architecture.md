@@ -97,14 +97,14 @@ sequenceDiagram
     participant Backend as NestJS API
     participant DB as PostgreSQL
 
-    alt Announcement
+    alt General Announcement (ประกาศทั่วไป)
         Frontend->>Backend: GET /api/documents/announcement-template
         Backend->>DB: Find active system template and active document type
         Backend-->>Frontend: Return template and form definitions
-        User->>Frontend: Select Announcement and submit agency and subject
+        User->>Frontend: Select ประกาศทั่วไป and submit ประกาศ (agency) and เรื่อง (subject)
         Frontend->>Backend: POST /api/documents/templates/:templateId (agency, subject)
         Backend->>DB: Resolve the active Announcement template and its type
-        Backend->>Backend: Validate fields and fill the original Announcement DOCX
+        Backend->>Backend: Validate both required fields and fill their two slots in the original DOCX
         Backend->>Backend: Project AST from working DOCX and freeze form definitions and values
         Backend->>DB: Insert owned DRAFT with subject, working DOCX, AST, and snapshot in one write
         Backend-->>Frontend: Return document ID

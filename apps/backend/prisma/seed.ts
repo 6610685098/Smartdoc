@@ -15,6 +15,7 @@ if (!connectionString) {
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 const code = GENERAL_DOCUMENT_CODE;
+const announcementTitle = 'ประกาศทั่วไป';
 
 try {
   await prisma.documentType.upsert({
@@ -27,18 +28,40 @@ try {
     create: { code: ANNOUNCEMENT_CODE, nameTh: 'ประกาศ' },
     update: {},
   });
-  await prisma.template.upsert({
+  const announcementTemplate = await prisma.template.upsert({
     where: { id: ANNOUNCEMENT_TEMPLATE_ID },
     create: {
       id: ANNOUNCEMENT_TEMPLATE_ID,
       documentTypeId: announcementType.id,
-      title: 'ประกาศ',
+      title: announcementTitle,
       defaultContent: [],
       variableDefinitions: announcementVariables,
       isSystem: true,
     },
     update: {},
+    select: { isSystem: true, title: true, variableDefinitions: true },
   });
+  if (announcementTemplate.isSystem) {
+    const definitions = announcementTemplate.variableDefinitions;
+    const updatedDefinitions = Array.isArray(definitions) ? definitions.map((field) => (
+      field && typeof field === 'object' && !Array.isArray(field)
+        && field.key === 'agency' && field.label === 'หน่วยงานผู้ออกประกาศ'
+        ? { ...field, label: announcementVariables[0].label }
+        : field
+    )) : undefined;
+
+    const hasUpdatedDefinitions = Array.isArray(definitions)
+      && updatedDefinitions?.some((field, index) => field !== definitions[index]);
+    if (announcementTemplate.title !== announcementTitle || hasUpdatedDefinitions) {
+      await prisma.template.update({
+        where: { id: ANNOUNCEMENT_TEMPLATE_ID },
+        data: {
+          title: announcementTitle,
+          ...(hasUpdatedDefinitions && { variableDefinitions: updatedDefinitions }),
+        },
+      });
+    }
+  }
 } finally {
   await prisma.$disconnect();
 }

@@ -67,24 +67,10 @@ export async function renderAnnouncementDocx({ agency, subject }: CreateAnnounce
       .find((node) => node.textContent?.includes(marker));
     if (!text) throw new Error(`Missing Announcement DOCX placeholder in ${id}`);
     text.textContent = value;
-    if (value.startsWith(' ')) {
-      text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-    }
-  }
-  function clearText(id: string) {
-    for (const text of Array.from(paragraph(id).getElementsByTagNameNS(word, 't'))) {
-      text.textContent = '';
-    }
   }
 
-  replacePlaceholder('1FCE9990', '…', ` ${agency}`);
+  replacePlaceholder('1FCE9990', '…', agency);
   replacePlaceholder('53E5DE23', '…', subject);
-  clearText('56F97B82');
-  body.removeChild(paragraph('3C03FF32'));
-  body.removeChild(paragraph('0061FA42'));
-  replacePlaceholder('49CA6854', '…', '');
-  clearText('14CF1F26');
-  replacePlaceholder('68EA9E9D', '(ตำแหน่ง)', '');
 
   const parts = unzipSync(bytes);
   parts[bodyPath] = strToU8(new XMLSerializer().serializeToString(parsed));
