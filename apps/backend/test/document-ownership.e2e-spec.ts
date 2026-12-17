@@ -256,6 +256,24 @@ describe('Document ownership over HTTP', () => {
     );
     const bodyStart = wordTexts.indexOf(paragraphs[0]);
     expect(bodyStart).toBeGreaterThan(0);
+    const source = unzipSync(await readFile(
+      new URL('../src/modules/documents/announcement.docx', import.meta.url),
+    ));
+    const sourceDoc = new DOMParser().parseFromString(strFromU8(source[xmlPath]), 'application/xml');
+    const sourceParagraphs = Array.from(sourceDoc.getElementsByTagNameNS(word, 'p'));
+    const sourceBodyStart = sourceParagraphs.findIndex(
+      (paragraph) => paragraph.textContent.includes('(ข้อความ)'),
+    );
+    expect(sourceBodyStart).toBeGreaterThan(0);
+    const serializer = new XMLSerializer();
+    const paragraphProperties = (paragraph: typeof wordParagraphs[number]) =>
+      serializer.serializeToString(paragraph.getElementsByTagNameNS(word, 'pPr').item(0)!);
+    expect(paragraphProperties(wordParagraphs[bodyStart]))
+      .toBe(paragraphProperties(sourceParagraphs[sourceBodyStart]));
+    for (const paragraph of wordParagraphs.slice(bodyStart + 1, bodyStart + paragraphs.length)) {
+      expect(paragraphProperties(paragraph)).toBe(paragraphProperties(sourceParagraphs[sourceBodyStart + 1]));
+    }
+
     expect(wordTexts[bodyStart - 1]).toMatch(/^-+$/);
     expect(wordTexts.slice(bodyStart, bodyStart + paragraphs.length)).toEqual(paragraphs);
     expect(wordTexts.slice(bodyStart + paragraphs.length)).toEqual(expect.arrayContaining([

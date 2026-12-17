@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -15,6 +16,7 @@ import { QueryDocumentDto } from './dto/query-document.dto.js';
 import { GENERAL_DOCUMENT_CODE } from './document-type-codes.js';
 import { SaveWorkingDocxDto } from './dto/save-working-docx.dto.js';
 import {
+  AnnouncementDocxTooLargeError,
   projectWorkingDocx,
   renderAnnouncementDocx,
   renderLegacyDocx,
@@ -78,7 +80,12 @@ export class DocumentsService {
       ...(dto.signerName && { signerName: dto.signerName }),
       ...(dto.position && { position: dto.position }),
     };
-    const workingDocx = await renderAnnouncementDocx(values);
+    const workingDocx = await renderAnnouncementDocx(values).catch((error: unknown) => {
+      if (error instanceof AnnouncementDocxTooLargeError) {
+        throw new PayloadTooLargeException('เนื้อหาประกาศมีขนาดเกินที่รองรับ');
+      }
+      throw error;
+    });
     const content = projectWorkingDocx(workingDocx, [], false);
 
     return this.prisma.document.create({

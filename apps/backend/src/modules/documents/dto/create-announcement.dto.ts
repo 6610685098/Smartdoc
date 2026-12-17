@@ -31,7 +31,8 @@ class AnnouncementDateDto implements AnnouncementDateValue {
       validate(day: unknown, args) {
         if (day === null) return true;
         if (typeof day !== 'number' || !Number.isInteger(day) || day < 1 || day > 31) return false;
-        const { year, month } = args?.object as AnnouncementDateDto;
+        if (!args) return false;
+        const { year, month } = args.object as AnnouncementDateDto;
         const date = new Date(0);
         date.setUTCFullYear(year, month - 1, day);
         return date.getUTCDate() === day && date.getUTCMonth() === month - 1;

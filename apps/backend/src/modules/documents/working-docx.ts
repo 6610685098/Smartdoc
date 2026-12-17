@@ -24,6 +24,8 @@ export const WORKING_DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const MAX_WORKING_DOCX_BYTES = 20 * 1024 * 1024;
 
+export class AnnouncementDocxTooLargeError extends Error {}
+
 function readBody(bytes: Uint8Array) {
   const parts = unzipSync(bytes, {
     filter: ({ name, originalSize }) =>
@@ -76,24 +78,20 @@ export async function renderAnnouncementDocx({ agency, subject, body, date, sign
   replacePlaceholder('53E5DE23', '…', subject);
 
   if (body?.trim()) {
-    // The first body slot carries the template's first-line indent and paragraph spacing.
     const slots = ['56F97B82', '3C03FF32', '0061FA42'].map(paragraph);
-    const firstSlot = slots[0];
-    const template = firstSlot.cloneNode(true) as Element;
-    const [markerRun, bodyRun] = children(template, 'r');
-    template.removeChild(markerRun);
-    const runTemplate = bodyRun.cloneNode(true) as Element;
-    template.removeChild(bodyRun);
+    const [firstSlot, continuationSlot] = slots;
 
     let nextIndex = 0;
-    for (const text of body.split(/\r\n|\r|\n/)) {
-      const editable = template.cloneNode(true) as Element;
+    for (const [index, text] of body.split(/\r\n|\r|\n/).entries()) {
+      const editable = (index === 0 ? firstSlot : continuationSlot).cloneNode(true) as Element;
+      const runs = children(editable, 'r');
+      const run = runs[runs.length - 1];
+      if (index === 0) editable.removeChild(runs[0]);
       let id: string;
       do {
         id = legacyParaId(nextIndex++);
       } while (paragraphs.has(id));
       editable.setAttributeNS(word14, 'w14:paraId', id);
-      const run = runTemplate.cloneNode(true) as Element;
       const textNode = children(run, 't')[0];
       run.removeChild(textNode);
       text.split('\t').forEach((segment, index) => {
@@ -103,7 +101,6 @@ export async function renderAnnouncementDocx({ agency, subject, body, date, sign
         node.textContent = segment;
         run.appendChild(node);
       });
-      editable.appendChild(run);
       wordBody.insertBefore(editable, firstSlot);
     }
     for (const slot of slots) wordBody.removeChild(slot);
@@ -117,8 +114,12 @@ export async function renderAnnouncementDocx({ agency, subject, body, date, sign
   if (signerName) replacePlaceholder('14CF1F26', '…', signerName);
   if (position) replacePlaceholder('68EA9E9D', '(ตำแหน่ง)', ` ${position}`);
 
+  const xmlBytes = strToU8(new XMLSerializer().serializeToString(parsed));
+  if (xmlBytes.byteLength > MAX_WORKING_DOCX_BYTES) {
+    throw new AnnouncementDocxTooLargeError('Generated Announcement DOCX body exceeds the size limit');
+  }
   const parts = unzipSync(bytes);
-  parts[bodyPath] = strToU8(new XMLSerializer().serializeToString(parsed));
+  parts[bodyPath] = xmlBytes;
   return zipSync(parts);
 }
 
