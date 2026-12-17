@@ -151,6 +151,16 @@ export interface TemplateSummaryDto {
   thumbnailUrl?: string | null;
 }
 
+export interface CreateAnnouncementRequest {
+  agency: string;
+  subject: string;
+}
+
+export interface AnnouncementTemplateDto extends TemplateSummaryDto {
+  documentType: Pick<DocumentTypeDto, 'code' | 'nameTh'>;
+  variableDefinitions: VariableDefinition[];
+}
+
 export interface DocumentDto {
   id: string;
   userId: string;

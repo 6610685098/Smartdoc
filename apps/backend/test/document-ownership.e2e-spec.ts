@@ -112,6 +112,80 @@ describe('Document ownership over HTTP', () => {
     await client.post(`${documentsPath}/blank`).expect(401);
   });
 
+  it('validates the Announcement form and creates a prepared DOCX for its owner', async () => {
+    const owner = await signIn();
+    const other = await signIn();
+    const { body: template } = await owner.client.get(`${documentsPath}/announcement-template`).expect(200);
+    expect(template).toMatchObject({
+      title: 'ประกาศ',
+      documentType: { code: 'ANNOUNCEMENT', nameTh: 'ประกาศ' },
+      variableDefinitions: [
+        { key: 'agency', required: true },
+        { key: 'subject', required: true },
+      ],
+    });
+    const route = `${documentsPath}/templates/${template.id}`;
+    await owner.client.post(route).send({ agency: ' ', subject: 'เรื่องทดสอบ' }).expect(400);
+    await owner.client.post(route).send({ agency: 'หน่วยงาน ก' }).expect(400);
+    const emptyList = await owner.client.get(documentsPath).expect(200);
+    expect(emptyList.body).toEqual([]);
+
+    const { body: created } = await owner.client.post(route).send({
+      agency: ' หน่วยงาน ก ',
+      subject: ' งานวิจัย & พัฒนา <ทดสอบ> ',
+      userId: other.id,
+      documentTypeId,
+    }).expect(201);
+    const doc = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
+    expect(doc.body).toMatchObject({
+      userId: owner.id,
+      templateId: template.id,
+      documentType: { code: 'ANNOUNCEMENT' },
+      title: 'งานวิจัย & พัฒนา <ทดสอบ>',
+      status: 'DRAFT',
+      editorRevision: 0,
+      variables: {
+        definitions: template.variableDefinitions,
+        values: { agency: 'หน่วยงาน ก', subject: 'งานวิจัย & พัฒนา <ทดสอบ>' },
+      },
+    });
+    expect(doc.body.content.map((block: { content: string }) => block.content)).toEqual(
+      expect.arrayContaining(['ประกาศ หน่วยงาน ก', 'เรื่อง งานวิจัย & พัฒนา <ทดสอบ>', 'ประกาศ ณ วันที่']),
+    );
+    await other.client.get(`${documentsPath}/${created.id}`).expect(403);
+    await other.client.get(`${documentsPath}/${created.id}/docx?revision=0`).expect(403);
+
+    const docx = await owner.client.get(`${documentsPath}/${created.id}/docx?revision=0`)
+      .buffer(true).parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+        res.on('error', done);
+      }).expect(200);
+    const parts = unzipSync(docx.body);
+    expect(Object.keys(parts).some((name) => name.startsWith('word/media/'))).toBe(true);
+    expect(strFromU8(parts['word/document.xml'])).not.toContain('…');
+    expect(doc.body.content.slice(3, 6).map((block: { content: string }) => block.content))
+      .toEqual(['-----------------------------------', '', 'ประกาศ ณ วันที่']);
+
+    if (!prisma) throw new Error('Expected the database to be initialized');
+    await prisma.template.update({
+      where: { id: template.id },
+      data: { isActive: false, variableDefinitions: [] },
+    });
+    try {
+      await owner.client.post(route).send({ agency: 'หน่วยงาน ก', subject: 'เรื่องทดสอบ' }).expect(404);
+      const afterEdit = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
+      expect(afterEdit.body.variables).toEqual(doc.body.variables);
+      expect(afterEdit.body.content).toEqual(doc.body.content);
+    } finally {
+      await prisma.template.update({
+        where: { id: template.id },
+        data: { isActive: true, variableDefinitions: template.variableDefinitions },
+      });
+    }
+  });
+
   it('atomically stores a DOCX and stable AST, and rejects stale or invalid saves', async () => {
     const owner = await signIn();
     const other = await signIn();

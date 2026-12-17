@@ -29,10 +29,27 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { SaveWorkingDocxDto } from './dto/save-working-docx.dto.js';
 import { MAX_WORKING_DOCX_BYTES, WORKING_DOCX_TYPE } from './working-docx.js';
 
+import { CreateAnnouncementDto } from './dto/create-announcement.dto.js';
+
 @Controller('documents')
 @UseGuards(JwtAuthGuard)
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
+
+  @Get('announcement-template')
+  async getAnnouncementTemplate() {
+    const template = await this.documentsService.getAnnouncementTemplate();
+    return template ?? null;
+  }
+
+  @Post('templates/:templateId')
+  createAnnouncement(
+    @CurrentUser() user: AuthUser,
+    @Param('templateId', new ParseUUIDPipe({ version: '4' })) templateId: string,
+    @Body() dto: CreateAnnouncementDto,
+  ) {
+    return this.documentsService.createAnnouncement(user.id, templateId, dto);
+  }
 
   @Post('blank')
   @HttpCode(HttpStatus.CREATED)

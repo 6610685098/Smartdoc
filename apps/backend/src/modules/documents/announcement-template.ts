@@ -1,0 +1,19 @@
+import type { VariableDefinition } from '@smartdoc/types';
+
+export const ANNOUNCEMENT_CODE = 'ANNOUNCEMENT';
+export const ANNOUNCEMENT_TEMPLATE_ID = '57649711-78d5-4cf8-a96b-f344a80077fd';
+export const announcementVariables = [
+  { key: 'agency', label: 'หน่วยงานผู้ออกประกาศ', type: 'STRING', required: true },
+  { key: 'subject', label: 'เรื่อง', type: 'STRING', required: true },
+] satisfies VariableDefinition[];
+
+export function matchesAnnouncementVariables(definitions: unknown): boolean {
+  return Array.isArray(definitions)
+    && definitions.length === announcementVariables.length
+    && announcementVariables.every((expected) => definitions.some((definition) =>
+      definition?.key === expected.key
+      && definition.type === expected.type
+      && definition.required === expected.required
+      && typeof definition.label === 'string',
+    ));
+}

@@ -14,7 +14,17 @@ import { UpdateDocumentDto } from './dto/update-document.dto.js';
 import { QueryDocumentDto } from './dto/query-document.dto.js';
 import { GENERAL_DOCUMENT_CODE } from './document-type-codes.js';
 import { SaveWorkingDocxDto } from './dto/save-working-docx.dto.js';
-import { projectWorkingDocx, renderLegacyDocx } from './working-docx.js';
+import {
+  projectWorkingDocx,
+  renderAnnouncementDocx,
+  renderLegacyDocx,
+} from './working-docx.js';
+import {
+  ANNOUNCEMENT_CODE,
+  ANNOUNCEMENT_TEMPLATE_ID,
+  matchesAnnouncementVariables,
+} from './announcement-template.js';
+import { CreateAnnouncementDto } from './dto/create-announcement.dto.js';
 
 @Injectable()
 export class DocumentsService {
@@ -33,7 +43,60 @@ export class DocumentsService {
     return this.createDraft(userId, { documentTypeId: documentType.id });
   }
 
+  async getAnnouncementTemplate() {
+    return this.prisma.template.findUnique({
+      where: {
+        id: ANNOUNCEMENT_TEMPLATE_ID,
+        isSystem: true,
+        isActive: true,
+        documentType: { code: ANNOUNCEMENT_CODE, isActive: true },
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        thumbnailUrl: true,
+        documentTypeId: true,
+        documentType: { select: { code: true, nameTh: true } },
+        variableDefinitions: true,
+      },
+    });
+  }
+
+  async createAnnouncement(userId: string, templateId: string, dto: CreateAnnouncementDto) {
+    const template = await this.getAnnouncementTemplate();
+    if (!template || templateId !== template.id) {
+      throw new NotFoundException('ไม่พบเทมเพลตประกาศที่พร้อมใช้งาน');
+    }
+
+    if (!matchesAnnouncementVariables(template.variableDefinitions)) {
+      throw new ServiceUnavailableException('แบบฟอร์มประกาศยังไม่พร้อมใช้งาน กรุณาลองใหม่อีกครั้ง');
+    }
+
+    const values = { agency: dto.agency, subject: dto.subject };
+    const workingDocx = await renderAnnouncementDocx(values);
+    const content = projectWorkingDocx(workingDocx, [], false);
+
+    return this.prisma.document.create({
+      data: {
+        userId,
+        documentTypeId: template.documentTypeId,
+        templateId: template.id,
+        status: 'DRAFT',
+        title: values.subject,
+        workingDocx: Buffer.from(workingDocx),
+        content: content as unknown as Prisma.InputJsonValue,
+        variables: { definitions: template.variableDefinitions as Prisma.InputJsonArray, values },
+      },
+      select: { id: true },
+    });
+  }
+
   async create(userId: string, dto: CreateDocumentDto) {
+    if (dto.templateId === ANNOUNCEMENT_TEMPLATE_ID) {
+      throw new BadRequestException('กรุณากรอกข้อมูลผ่านแบบฟอร์มประกาศ');
+    }
+
     const documentType = await this.prisma.documentType.findUnique({
       where: { id: dto.documentTypeId },
     });

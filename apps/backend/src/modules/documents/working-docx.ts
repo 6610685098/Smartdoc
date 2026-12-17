@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import type { CreateAnnouncementRequest } from '@smartdoc/types';
 import { DOMParser, XMLSerializer, type Element } from '@xmldom/xmldom';
 import {
   AlignmentType,
@@ -46,6 +48,47 @@ function children(element: Element, name?: string): Element[] {
       child.nodeType === 1 &&
       (!name || (child.namespaceURI === word && child.localName === name)),
   );
+}
+
+export async function renderAnnouncementDocx({ agency, subject }: CreateAnnouncementRequest) {
+  const bytes = await readFile(new URL('./announcement.docx', import.meta.url));
+  const { parsed, body } = readBody(bytes);
+  const paragraphs = new Map(
+    children(body, 'p').map((paragraph) => [paragraph.getAttributeNS(word14, 'paraId'), paragraph]),
+  );
+  // Word paragraph IDs identify the slots in the supplied Announcement asset.
+  function paragraph(id: string) {
+    const element = paragraphs.get(id);
+    if (!element) throw new Error(`Missing Announcement DOCX paragraph ${id}`);
+    return element;
+  }
+  function replacePlaceholder(id: string, marker: string, value: string) {
+    const text = Array.from(paragraph(id).getElementsByTagNameNS(word, 't'))
+      .find((node) => node.textContent?.includes(marker));
+    if (!text) throw new Error(`Missing Announcement DOCX placeholder in ${id}`);
+    text.textContent = value;
+    if (value.startsWith(' ')) {
+      text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+    }
+  }
+  function clearText(id: string) {
+    for (const text of Array.from(paragraph(id).getElementsByTagNameNS(word, 't'))) {
+      text.textContent = '';
+    }
+  }
+
+  replacePlaceholder('1FCE9990', '…', ` ${agency}`);
+  replacePlaceholder('53E5DE23', '…', subject);
+  clearText('56F97B82');
+  body.removeChild(paragraph('3C03FF32'));
+  body.removeChild(paragraph('0061FA42'));
+  replacePlaceholder('49CA6854', '…', '');
+  clearText('14CF1F26');
+  replacePlaceholder('68EA9E9D', '(ตำแหน่ง)', '');
+
+  const parts = unzipSync(bytes);
+  parts[bodyPath] = strToU8(new XMLSerializer().serializeToString(parsed));
+  return zipSync(parts);
 }
 
 function paragraphText(element: Element): string {
