@@ -54,6 +54,13 @@ export function AppShell({
 
   const userInitial = user?.fullName ? user.fullName.trim().charAt(0) : 'U';
 
+  const mobileMenuButton = (
+    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
+      aria-label="เปิดเมนูหลัก" aria-haspopup="dialog" onClick={() => navigation.current?.showModal()}>
+      <Menu className="size-4" aria-hidden="true" />
+    </Button>
+  );
+
   const sidebar = (
     <>
         {/* Brand Header */}
@@ -149,10 +156,7 @@ export function AppShell({
         {/* Top Header */}
         {layout === 'editor' ? (
           <header className="relative z-10 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-muted px-2 py-1.5 sm:px-4 lg:flex-nowrap">
-            <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
-              aria-label="เปิดเมนูหลัก" aria-haspopup="dialog" onClick={() => navigation.current?.showModal()}>
-              <Menu className="size-4" aria-hidden="true" />
-            </Button>
+            {mobileMenuButton}
             <Link href="/documents" aria-label="กลับไปเอกสารของฉัน" title="กลับไปเอกสารของฉัน"
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
               <ArrowLeft className="size-4" aria-hidden="true" />
@@ -164,12 +168,7 @@ export function AppShell({
             isHome && 'gap-3 bg-card px-4 sm:px-6')}>
             {/* Breadcrumb or Title */}
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              {isHome && (
-                <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
-                  aria-label="เปิดเมนูหลัก" aria-haspopup="dialog" onClick={() => navigation.current?.showModal()}>
-                  <Menu className="size-4" aria-hidden="true" />
-                </Button>
-              )}
+              {isHome && mobileMenuButton}
               {breadcrumb ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground font-medium">
                   {breadcrumb}
