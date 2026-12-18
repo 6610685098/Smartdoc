@@ -24,7 +24,12 @@ jobs:
           const body = (pullRequest.body ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
           const issues = new Set();
           let fence;
+          let inPreformattedBlock = false;
           for (const line of body.split(/\r?\n/)) {
+            if (inPreformattedBlock) {
+              if (/<\/pre\s*>/i.test(line)) inPreformattedBlock = false;
+              continue;
+            }
             const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
             if (fence) {
               if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) {
@@ -34,6 +39,10 @@ jobs:
             }
             if (marker) {
               fence = marker[1];
+              continue;
+            }
+            if (/^ {0,3}<pre(?=[\t >]|$)/i.test(line)) {
+              inPreformattedBlock = !/<\/pre\s*>/i.test(line);
               continue;
             }
             const reference = line.match(/^ {0,3}(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#([1-9]\d*)[ \t]*$/i);
