@@ -100,7 +100,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
 
     function handleSaveShortcut(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
-          event.isComposing || event.key.toLowerCase() !== 's') return;
+          event.isComposing || event.code !== 'KeyS') return;
 
       event.preventDefault();
       event.stopPropagation();
