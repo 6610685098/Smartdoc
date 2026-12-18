@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Home, Trash2 } from 'lucide-react';
@@ -8,6 +8,15 @@ import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { CreateAnnouncementLink } from '@/components/documents/create-announcement-link';
 import { buttonVariants } from '@/components/ui/button';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/documents/page-header';
 import { LoadingState } from '@/components/documents/loading-state';
@@ -17,11 +26,27 @@ import { listDocuments, moveDocumentToTrash, DocumentsApiError } from '@/lib/doc
 import { useAuth } from '@/hooks/use-auth';
 import { DocumentList } from './_components/document-list';
 
+const DOCUMENTS_PER_PAGE = 6;
+const PAGES_PER_GROUP = 3;
+
 export default function DocumentsPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
 
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
+  const [page, setPage] = useState(1);
+  const listStart = useRef<HTMLDivElement>(null);
+  const pageCount = Math.max(1, Math.ceil(documents.length / DOCUMENTS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const firstPageInGroup = Math.floor((currentPage - 1) / PAGES_PER_GROUP) * PAGES_PER_GROUP + 1;
+  const lastPageInGroup = Math.min(firstPageInGroup + PAGES_PER_GROUP - 1, pageCount);
+  const groupPages = Array.from(
+    { length: lastPageInGroup - firstPageInGroup + 1 },
+    (_, index) => firstPageInGroup + index,
+  );
+  const firstIndex = (currentPage - 1) * DOCUMENTS_PER_PAGE;
+  // shortcut: paginate the loaded list, switch to API pagination if fetching all documents becomes slow.
+  const visibleDocuments = documents.slice(firstIndex, firstIndex + DOCUMENTS_PER_PAGE);
   const [isLoadingDocs, setIsLoadingDocs] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -35,7 +60,9 @@ export default function DocumentsPage() {
     setTrashError('');
     try {
       await moveDocumentToTrash(id);
-      setDocuments((current) => current.filter((document) => document.id !== id));
+      const remaining = documents.filter((document) => document.id !== id);
+      setDocuments(remaining);
+      setPage((current) => Math.min(current, Math.max(1, Math.ceil(remaining.length / DOCUMENTS_PER_PAGE))));
       setTrashMessage('ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
     } catch (error) {
       setTrashError(error instanceof DocumentsApiError ? error.message : 'ย้ายเอกสารไปถังขยะไม่สำเร็จ กรุณาลองใหม่');
@@ -92,6 +119,7 @@ export default function DocumentsPage() {
       setErrorMessage(null);
       const data = await listDocuments();
       setDocuments(data);
+      setPage((current) => Math.min(current, Math.max(1, Math.ceil(data.length / DOCUMENTS_PER_PAGE))));
     } catch (err: unknown) {
       if (err instanceof DocumentsApiError) {
         setErrorMessage(err.message);
@@ -104,6 +132,12 @@ export default function DocumentsPage() {
       setIsLoadingDocs(false);
     }
   }, []);
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
+    listStart.current?.focus({ preventScroll: true });
+    listStart.current?.scrollIntoView({ block: 'start' });
+  }
 
   // Combined loading indicator
   const isOverallLoading = isAuthLoading || (isLoadingDocs && !errorMessage && documents.length === 0);
@@ -172,7 +206,44 @@ export default function DocumentsPage() {
             showCreateButton={true}
           />
         ) : (
-          <DocumentList documents={documents} onMoveToTrash={handleMoveToTrash} trashPending={trashPending} />
+          <div ref={listStart} tabIndex={-1} role="region" aria-label="รายการเอกสารในหน้านี้" className="space-y-4">
+            <DocumentList documents={visibleDocuments} onMoveToTrash={handleMoveToTrash} trashPending={trashPending} />
+            {pageCount > 1 && (
+              <Pagination aria-label="แบ่งหน้าเอกสาร">
+                <span role="status" className="sr-only">หน้า {currentPage} จาก {pageCount}</span>
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)} />
+                  </PaginationItem>
+                  {firstPageInGroup > 1 && (
+                    <>
+                      <PaginationItem>
+                        <PaginationLink aria-label="หน้า 1" onClick={() => changePage(1)}>1</PaginationLink>
+                      </PaginationItem>
+                      <PaginationItem><PaginationEllipsis /></PaginationItem>
+                    </>
+                  )}
+                  {groupPages.map((pageNumber) => (
+                    <PaginationItem key={pageNumber}>
+                      <PaginationLink
+                        aria-label={`หน้า ${pageNumber}`}
+                        isActive={pageNumber === currentPage}
+                        onClick={() => changePage(pageNumber)}
+                      >
+                        {pageNumber}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ))}
+                  {lastPageInGroup < pageCount && (
+                    <PaginationItem><PaginationEllipsis /></PaginationItem>
+                  )}
+                  <PaginationItem>
+                    <PaginationNext disabled={currentPage === pageCount} onClick={() => changePage(currentPage + 1)} />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            )}
+          </div>
         )}
       </div>
     </AppShell>
