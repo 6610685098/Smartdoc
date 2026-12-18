@@ -17,6 +17,16 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/documents/page-header';
@@ -24,7 +34,7 @@ import { LoadingState } from '@/components/documents/loading-state';
 import { ErrorState } from '@/components/documents/error-state';
 import { EmptyState } from '@/components/documents/empty-state';
 import { documentStatusConfig } from '@/components/documents/document-status-badge';
-import { listDocuments, moveDocumentToTrash, DocumentsApiError } from '@/lib/documents-api';
+import { listDocuments, listTrashedDocuments, moveDocumentToTrash, DocumentsApiError } from '@/lib/documents-api';
 import { useAuth } from '@/hooks/use-auth';
 import { DocumentList } from './_components/document-list';
 
@@ -75,9 +85,11 @@ export default function DocumentsPage() {
       ))
       .sort((left, right) => compareDocuments[sort](left, right) || left.id.localeCompare(right.id));
   }, [documents, search, status, sort]);
+  const pageStart = useRef<HTMLDivElement>(null);
   const listStart = useRef<HTMLDivElement>(null);
   const pageCount = Math.max(1, Math.ceil(matchingDocuments.length / DOCUMENTS_PER_PAGE));
   const currentPage = Math.min(page, pageCount);
+  if (page !== currentPage) setPage(currentPage);
   const firstPageInGroup = Math.floor((currentPage - 1) / PAGES_PER_GROUP) * PAGES_PER_GROUP + 1;
   const lastPageInGroup = Math.min(firstPageInGroup + PAGES_PER_GROUP - 1, pageCount);
   const groupPages = Array.from(
@@ -93,6 +105,10 @@ export default function DocumentsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [trashPending, setTrashPending] = useState(false);
+  const trashInFlight = useRef(false);
+  const [bulkTrashOpen, setBulkTrashOpen] = useState(false);
+  const bulkTrashTrigger = useRef<HTMLButtonElement>(null);
+  const selectedDocuments = documents.filter((document) => selectedIds.has(document.id));
   const [trashMessage, setTrashMessage] = useState('');
   const [trashError, setTrashError] = useState('');
 
@@ -107,24 +123,75 @@ export default function DocumentsPage() {
     });
   }
 
-  async function handleMoveToTrash(id: string) {
+  async function handleMoveToTrash(ids: string[], bulk = false) {
+    if (trashInFlight.current || ids.length === 0) return;
+
+    trashInFlight.current = true;
     setTrashPending(true);
     setTrashMessage('');
     setTrashError('');
     try {
-      await moveDocumentToTrash(id);
-      const remaining = documents.filter((document) => document.id !== id);
-      setDocuments(remaining);
-      updateSelection([id], false);
-      setPage((current) => Math.min(current, Math.max(1, Math.ceil(remaining.length / DOCUMENTS_PER_PAGE))));
-      setTrashMessage('ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
-    } catch (error) {
-      setTrashError(error instanceof DocumentsApiError ? error.message : 'ย้ายเอกสารไปถังขยะไม่สำเร็จ กรุณาลองใหม่');
-      if (error instanceof DocumentsApiError && (error.statusCode === 404 || error.statusCode === 409)) {
-        await handleRetry();
+      const moved = new Set<string>();
+      const failed = new Map<string, unknown>();
+      for (const id of ids) {
+        try {
+          await moveDocumentToTrash(id);
+          moved.add(id);
+        } catch (error) {
+          failed.set(id, error);
+        }
+      }
+
+      const possiblyTrashed = [...failed].filter(([, error]) => (
+        error instanceof DocumentsApiError && (error.statusCode === 404 || error.statusCode === 409)
+      ));
+      const alreadyTrashed = new Set<string>();
+      const unavailable = new Set<string>();
+      if (possiblyTrashed.length > 0) {
+        try {
+          const trash = new Set((await listTrashedDocuments()).map((document) => document.id));
+          for (const [id] of possiblyTrashed) {
+            if (trash.has(id)) alreadyTrashed.add(id);
+          }
+          const missing = possiblyTrashed.filter(([id, error]) => (
+            !alreadyTrashed.has(id) && error instanceof DocumentsApiError && error.statusCode === 404
+          ));
+          if (missing.length > 0) {
+            const active = new Set((await listDocuments()).map((document) => document.id));
+            for (const [id] of missing) {
+              if (!active.has(id)) unavailable.add(id);
+            }
+          }
+        } catch {
+          // Keep unverified entries available for retry.
+        }
+      }
+
+      const removed = new Set([...moved, ...alreadyTrashed, ...unavailable]);
+      setDocuments((current) => current.filter((document) => !removed.has(document.id)));
+      updateSelection([...removed], false);
+
+      const summary = [];
+      if (moved.size) {
+        summary.push(bulk ? `ย้ายไปถังขยะแล้ว ${moved.size} รายการ` : 'ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
+      }
+      if (alreadyTrashed.size) summary.push(`อยู่ในถังขยะแล้ว ${alreadyTrashed.size} รายการ`);
+      if (unavailable.size) summary.push(`ไม่พบเอกสารในรายการแล้ว ${unavailable.size} รายการ`);
+      setTrashMessage(summary.join(' · '));
+
+      const retryCount = failed.size - alreadyTrashed.size - unavailable.size;
+      if (retryCount > 0) {
+        const singleError = failed.get(ids[0]);
+        setTrashError(bulk
+          ? `ย้ายไม่สำเร็จ ${retryCount} รายการ กรุณาลองใหม่`
+          : singleError instanceof DocumentsApiError
+            ? singleError.message
+            : 'ย้ายเอกสารไปถังขยะไม่สำเร็จ กรุณาลองใหม่');
       }
     } finally {
+      trashInFlight.current = false;
       setTrashPending(false);
+      if (bulk) setBulkTrashOpen(false);
     }
   }
 
@@ -174,7 +241,6 @@ export default function DocumentsPage() {
       const data = await listDocuments();
       setDocuments(data);
       setSelectedIds((previous) => new Set(data.filter((document) => previous.has(document.id)).map((document) => document.id)));
-      setPage((current) => Math.min(current, Math.max(1, Math.ceil(data.length / DOCUMENTS_PER_PAGE))));
     } catch (err: unknown) {
       if (err instanceof DocumentsApiError) {
         setErrorMessage(err.message);
@@ -216,7 +282,7 @@ export default function DocumentsPage() {
 
   return (
     <AppShell active="documents" title="เอกสารของฉัน" breadcrumb={breadcrumbNode}>
-      <div className="space-y-6">
+      <div ref={pageStart} tabIndex={-1} className="space-y-6">
         {/* Page header and template selection entry point */}
         <PageHeader
           title="เอกสารของฉัน"
@@ -327,6 +393,47 @@ export default function DocumentsPage() {
               <Button type="button" variant="outline" size="sm" disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>
                 ล้างการเลือก
               </Button>
+              <AlertDialog open={bulkTrashOpen} onOpenChange={(open) => {
+                if (!trashInFlight.current) setBulkTrashOpen(open);
+              }}>
+                <AlertDialogTrigger asChild>
+                  <Button ref={bulkTrashTrigger} type="button" variant="outline" size="sm" disabled={selectedDocuments.length === 0 || trashPending}>
+                    <Trash2 aria-hidden="true" /> ย้ายรายการที่เลือกไปถังขยะ
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent
+                  className="w-[calc(100%-2rem)] rounded-lg"
+                  onCloseAutoFocus={(event) => {
+                    if (!bulkTrashTrigger.current || bulkTrashTrigger.current.disabled) {
+                      event.preventDefault();
+                      (listStart.current ?? pageStart.current)?.focus();
+                    }
+                  }}
+                >
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>ย้ายเอกสาร {selectedDocuments.length} รายการไปถังขยะ</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      คุณสามารถกู้คืนเอกสารเหล่านี้จากถังขยะได้
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <ul className="max-h-[40dvh] list-disc space-y-1 overflow-y-auto rounded-md border py-3 pl-8 pr-4 text-sm wrap-anywhere" tabIndex={0} aria-label="เอกสารที่เลือก">
+                    {selectedDocuments.map((document) => (
+                      <li key={document.id}>{document.title || untitledDocumentName}</li>
+                    ))}
+                  </ul>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={trashPending}>ยกเลิก</AlertDialogCancel>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={trashPending}
+                      onClick={() => void handleMoveToTrash(selectedDocuments.map((document) => document.id), true)}
+                    >
+                      {trashPending ? 'กำลังย้ายไปถังขยะ…' : 'ยืนยันย้ายไปถังขยะ'}
+                    </Button>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
             {matchingDocuments.length === 0 ? (
               <Card className="flex flex-col items-center gap-3 border-dashed p-8 text-center">
@@ -350,7 +457,7 @@ export default function DocumentsPage() {
                   documents={visibleDocuments}
                   selectedIds={selectedIds}
                   onSelect={(id, selected) => updateSelection([id], selected)}
-                  onMoveToTrash={handleMoveToTrash}
+                  onMoveToTrash={(id) => void handleMoveToTrash([id])}
                   trashPending={trashPending}
                 />
                 {pageCount > 1 && (
