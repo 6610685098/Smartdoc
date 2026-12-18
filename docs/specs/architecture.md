@@ -97,16 +97,40 @@ sequenceDiagram
     participant Backend as NestJS API
     participant DB as PostgreSQL
 
-    User->>Frontend: Select Document Type & Template
-    Frontend->>Backend: POST /documents (templateId, title)
-    Backend->>DB: Query Template (default_content, variable_definitions)
-    DB-->>Backend: Return Template Data
-    Backend->>Backend: Freeze Variable Definitions & Initialize Content AST
-    Backend->>DB: INSERT into documents (content, variables, status='DRAFT')
-    DB-->>Backend: Return Created Document
-    Backend-->>Frontend: Return Document (id, content, variables)
-    Frontend->>User: Render Split-Screen Editor
+    alt General Announcement (ประกาศทั่วไป)
+        Frontend->>Backend: GET /api/documents/announcement-template
+        Backend->>DB: Find active system template and active document type
+        Backend-->>Frontend: Return template and form definitions
+        User->>Frontend: Select ประกาศทั่วไป and enter agency, subject, and optional body, date, signer name and position
+        Frontend->>Backend: POST /api/documents/templates/:templateId
+        Backend->>DB: Resolve the active Announcement template and its type
+        Backend->>Backend: Validate form values and fill the corresponding slots in the original DOCX
+        Backend->>Backend: Preserve placeholders for omitted optional fields
+        Backend->>Backend: Project AST from working DOCX and freeze form definitions and values
+        Backend->>DB: Insert owned DRAFT with subject, working DOCX, AST, and snapshot in one write
+        Backend-->>Frontend: Return document ID
+    else Blank Document
+        User->>Frontend: Select Blank Document
+        Frontend->>Backend: POST /api/documents/blank
+        Backend->>DB: Resolve the active general document type and insert owned DRAFT
+        Backend-->>Frontend: Return created document
+    end
+    Frontend->>Backend: Open returned document and load its working DOCX
+    Frontend->>User: Render Document Editor
 ```
+
+When updating a database already seeded with the two-field Announcement template from #17, run `bunx prisma db seed` from `apps/backend` against that database. The seed adds the four optional field definitions to the system template. Saved documents keep their original DOCX, AST, and variable snapshots.
+
+#### 4.1.1 Announcement DOCX acceptance
+
+Use the Template Picker with the seeded `ประกาศทั่วไป` template. Compare the reopened draft and the file downloaded through **ส่งออก → DOCX** with the [approved Announcement source](../../apps/backend/src/modules/documents/announcement.docx) in Microsoft Word.
+
+1. Create a draft with the subject `แนวทางการประสานงานและติดตามผลการดำเนินงานเพื่อพัฒนาคุณภาพการให้บริการประชาชน ในเขตพื้นที่รับผิดชอบ`. Enter three body paragraphs separated by single line breaks, with about 3,000 Thai characters per paragraph to exercise pagination. Choose 17 December 2026 and enter `สมใจ ตรวจงาน` and `ผู้อำนวยการสำนักงาน`. Verify that the subject wraps to two lines. Verify that the text wraps and continues across pages, that the date reads `ประกาศ ณ วันที่ 17 ธันวาคม 2569`, and that the signing details appear in the signature block.
+2. Edit one body paragraph in the Document Editor, click **บันทึก**, and reopen the draft. Export DOCX and open the download in Word. Check the edited text, date, and signing details. Compare the logo, typeface, page size, alignment, indentation, and spacing in the signature block against the source, allowing content to reflow naturally. Use the signed-in `GET /api/documents/{id}` response before and after saving to confirm that retained paragraphs keep their `content[].id` values.
+3. Create a draft with only the agency and subject. Export DOCX and compare the remaining body, date, and signing placeholders with the Editor. Replace the first body placeholder `(ข้อความ)` with `แก้ไขก่อนบันทึก`, then export again before saving. The download must show the replacement and omit the removed placeholder. Compare the signed-in `GET /api/documents/{id}` response before and after the unsaved export to confirm that `editorRevision`, `content`, and the `variables` snapshot are unchanged. The detail response omits the working DOCX. Download it before and after the export using signed-in `GET /api/documents/{id}/docx?revision={editorRevision}` and compare the files byte for byte. Reloading the Editor should show the saved placeholder.
+4. Create a draft with December and Buddhist Era year 2569 using **เดือนและปี**. Check the visible blank after `ประกาศ ณ วันที่` and before `ธันวาคม 2569` in both the Editor and Word. Verify that the space can accommodate a two-digit handwritten day.
+
+In the Windows acceptance run, Chrome and Word both laid out the example subject on two lines, and Word opened the completed four-page export. The exported DOCX retained the source image and its dimensions, A4 page size and margins, 16 pt `TH SarabunPSK` declarations, and the original paragraph alignment, indentation, and signature spacing. All retained block IDs survived saving and reopening. In the agency-and-subject-only draft, the whole `(ข้อความ)` placeholder was replaced with `แก้ไขก่อนบันทึก` in the unsaved export only. The saved content, editor revision, variable snapshot, and working DOCX were unchanged. The day slot occupied about 36 CSS pixels in the Editor and remained visible in Word. The acceptance run found no blocking layout differences.
 
 ### 4.2 AI Side Chat & Block Revision Flow
 ```mermaid

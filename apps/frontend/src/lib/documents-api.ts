@@ -1,4 +1,4 @@
-import type { DocumentDto, DocumentListQuery } from '@smartdoc/types';
+import type { AnnouncementTemplateDto, CreateAnnouncementRequest, DocumentDto, DocumentListQuery } from '@smartdoc/types';
 
 export class DocumentsApiError extends Error {
   statusCode: number;
@@ -54,6 +54,37 @@ function parseErrorMessage(
     default:
       return fallback;
   }
+}
+
+export async function getAnnouncementTemplate(signal?: AbortSignal): Promise<AnnouncementTemplateDto | null> {
+  const response = await fetch(`${getApiBaseUrl()}/documents/announcement-template`, {
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new DocumentsApiError(parseErrorMessage(data, response.status), response.status);
+  }
+  return data;
+}
+
+export async function createAnnouncement(
+  templateId: string,
+  values: CreateAnnouncementRequest,
+): Promise<Pick<DocumentDto, 'id'>> {
+  const fallback = 'สร้างประกาศไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+  const response = await fetch(`${getApiBaseUrl()}/documents/templates/${encodeURIComponent(templateId)}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(values),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || typeof data?.id !== 'string' || !data.id.trim()) {
+    throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
+  }
+  return { id: data.id };
 }
 
 export async function createBlankDocument(): Promise<Pick<DocumentDto, 'id'>> {

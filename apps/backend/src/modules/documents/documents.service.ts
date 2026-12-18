@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -14,7 +15,18 @@ import { UpdateDocumentDto } from './dto/update-document.dto.js';
 import { QueryDocumentDto } from './dto/query-document.dto.js';
 import { GENERAL_DOCUMENT_CODE } from './document-type-codes.js';
 import { SaveWorkingDocxDto } from './dto/save-working-docx.dto.js';
-import { projectWorkingDocx, renderLegacyDocx } from './working-docx.js';
+import {
+  AnnouncementDocxTooLargeError,
+  projectWorkingDocx,
+  renderAnnouncementDocx,
+  renderLegacyDocx,
+} from './working-docx.js';
+import {
+  ANNOUNCEMENT_CODE,
+  ANNOUNCEMENT_TEMPLATE_ID,
+  matchesAnnouncementVariables,
+} from './announcement-template.js';
+import { CreateAnnouncementDto } from './dto/create-announcement.dto.js';
 
 @Injectable()
 export class DocumentsService {
@@ -33,7 +45,69 @@ export class DocumentsService {
     return this.createDraft(userId, { documentTypeId: documentType.id });
   }
 
+  async getAnnouncementTemplate() {
+    const template = await this.prisma.template.findUnique({
+      where: {
+        id: ANNOUNCEMENT_TEMPLATE_ID,
+        isSystem: true,
+        isActive: true,
+        documentType: { code: ANNOUNCEMENT_CODE, isActive: true },
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        thumbnailUrl: true,
+        documentTypeId: true,
+        documentType: { select: { code: true, nameTh: true } },
+        variableDefinitions: true,
+      },
+    });
+    return template && matchesAnnouncementVariables(template.variableDefinitions) ? template : null;
+  }
+
+  async createAnnouncement(userId: string, templateId: string, dto: CreateAnnouncementDto) {
+    const template = await this.getAnnouncementTemplate();
+    if (!template || templateId.toLowerCase() !== template.id) {
+      throw new NotFoundException('ไม่พบเทมเพลตประกาศที่พร้อมใช้งาน');
+    }
+
+    const values = {
+      agency: dto.agency,
+      subject: dto.subject,
+      ...(dto.body !== undefined && { body: dto.body }),
+      ...(dto.date && { date: { year: dto.date.year, month: dto.date.month, day: dto.date.day } }),
+      ...(dto.signerName && { signerName: dto.signerName }),
+      ...(dto.position && { position: dto.position }),
+    };
+    const workingDocx = await renderAnnouncementDocx(values).catch((error: unknown) => {
+      if (error instanceof AnnouncementDocxTooLargeError) {
+        throw new PayloadTooLargeException('เนื้อหาประกาศมีขนาดเกินที่รองรับ');
+      }
+      throw error;
+    });
+    const content = projectWorkingDocx(workingDocx, [], false);
+
+    return this.prisma.document.create({
+      data: {
+        userId,
+        documentTypeId: template.documentTypeId,
+        templateId: template.id,
+        status: 'DRAFT',
+        title: values.subject,
+        workingDocx: Buffer.from(workingDocx),
+        content: content as unknown as Prisma.InputJsonValue,
+        variables: { definitions: template.variableDefinitions as Prisma.InputJsonArray, values },
+      },
+      select: { id: true },
+    });
+  }
+
   async create(userId: string, dto: CreateDocumentDto) {
+    if (dto.templateId?.toLowerCase() === ANNOUNCEMENT_TEMPLATE_ID) {
+      throw new BadRequestException('กรุณากรอกข้อมูลผ่านแบบฟอร์มประกาศ');
+    }
+
     const documentType = await this.prisma.documentType.findUnique({
       where: { id: dto.documentTypeId },
     });

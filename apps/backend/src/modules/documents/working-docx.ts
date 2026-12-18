@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import type { CreateAnnouncementRequest } from '@smartdoc/types';
 import { DOMParser, XMLSerializer, type Element } from '@xmldom/xmldom';
 import {
   AlignmentType,
@@ -21,6 +23,8 @@ const bodyPath = 'word/document.xml';
 export const WORKING_DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const MAX_WORKING_DOCX_BYTES = 20 * 1024 * 1024;
+
+export class AnnouncementDocxTooLargeError extends Error {}
 
 function readBody(bytes: Uint8Array) {
   const parts = unzipSync(bytes, {
@@ -46,6 +50,77 @@ function children(element: Element, name?: string): Element[] {
       child.nodeType === 1 &&
       (!name || (child.namespaceURI === word && child.localName === name)),
   );
+}
+
+const thaiMonth = new Intl.DateTimeFormat('th-TH', { month: 'long', timeZone: 'UTC' });
+const handwrittenDaySpace = '\u00a0'.repeat(8);
+
+export async function renderAnnouncementDocx({ agency, subject, body, date, signerName, position }: CreateAnnouncementRequest) {
+  const bytes = await readFile(new URL('./announcement.docx', import.meta.url));
+  const { parsed, body: wordBody } = readBody(bytes);
+  const paragraphs = new Map(
+    children(wordBody, 'p').map((paragraph) => [paragraph.getAttributeNS(word14, 'paraId'), paragraph]),
+  );
+  // Word paragraph IDs identify the slots in the supplied Announcement asset.
+  function paragraph(id: string) {
+    const element = paragraphs.get(id);
+    if (!element) throw new Error(`Missing Announcement DOCX paragraph ${id}`);
+    return element;
+  }
+  function replacePlaceholder(id: string, marker: string, value: string) {
+    const text = Array.from(paragraph(id).getElementsByTagNameNS(word, 't'))
+      .find((node) => node.textContent?.includes(marker));
+    if (!text) throw new Error(`Missing Announcement DOCX placeholder in ${id}`);
+    text.textContent = value;
+  }
+
+  replacePlaceholder('1FCE9990', '…', agency);
+  replacePlaceholder('53E5DE23', '…', subject);
+
+  if (body?.trim()) {
+    const slots = ['56F97B82', '3C03FF32', '0061FA42'].map(paragraph);
+    const [firstSlot, continuationSlot] = slots;
+
+    let nextIndex = 0;
+    for (const [index, text] of body.split(/\r\n|\r|\n/).entries()) {
+      const editable = (index === 0 ? firstSlot : continuationSlot).cloneNode(true) as Element;
+      const runs = children(editable, 'r');
+      const run = runs[runs.length - 1];
+      if (index === 0) editable.removeChild(runs[0]);
+      let id: string;
+      do {
+        id = legacyParaId(nextIndex++);
+      } while (paragraphs.has(id));
+      editable.setAttributeNS(word14, 'w14:paraId', id);
+      const textNode = children(run, 't')[0];
+      run.removeChild(textNode);
+      text.split('\t').forEach((segment, index) => {
+        if (index) run.appendChild(parsed.createElementNS(word, 'w:tab'));
+        const node = textNode.cloneNode(false) as Element;
+        node.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+        node.textContent = segment;
+        run.appendChild(node);
+      });
+      wordBody.insertBefore(editable, firstSlot);
+    }
+    for (const slot of slots) wordBody.removeChild(slot);
+  }
+
+  if (date) {
+    const monthAndYear = `${thaiMonth.format(Date.UTC(2000, date.month - 1, 1))} ${date.year + 543}`;
+    const day = date.day === null ? handwrittenDaySpace : ` ${date.day} `;
+    replacePlaceholder('49CA6854', '…', day + monthAndYear);
+  }
+  if (signerName) replacePlaceholder('14CF1F26', '…', signerName);
+  if (position) replacePlaceholder('68EA9E9D', '(ตำแหน่ง)', ` ${position}`);
+
+  const xmlBytes = strToU8(new XMLSerializer().serializeToString(parsed));
+  if (xmlBytes.byteLength > MAX_WORKING_DOCX_BYTES) {
+    throw new AnnouncementDocxTooLargeError('Generated Announcement DOCX body exceeds the size limit');
+  }
+  const parts = unzipSync(bytes);
+  parts[bodyPath] = xmlBytes;
+  return zipSync(parts);
 }
 
 function paragraphText(element: Element): string {

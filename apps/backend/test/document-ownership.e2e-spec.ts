@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -110,6 +112,349 @@ describe('Document ownership over HTTP', () => {
 
     await client.post('/api/auth/logout').expect(200);
     await client.post(`${documentsPath}/blank`).expect(401);
+  });
+
+  it('validates the Announcement form and creates a prepared DOCX for its owner', async () => {
+    const owner = await signIn();
+    const other = await signIn();
+    const { body: template } = await owner.client.get(`${documentsPath}/announcement-template`).expect(200);
+    expect(template).toMatchObject({
+      title: 'ประกาศทั่วไป',
+      documentType: { code: 'ANNOUNCEMENT', nameTh: 'ประกาศ' },
+      variableDefinitions: [
+        { key: 'agency', label: 'ประกาศ', required: true },
+        { key: 'subject', label: 'เรื่อง', required: true },
+        { key: 'body', label: 'ข้อความ', required: false },
+        { key: 'date', label: 'วันที่', type: 'DATE', required: false },
+        { key: 'signerName', label: 'ชื่อจริง', type: 'STRING', required: false },
+        { key: 'position', label: 'ตำแหน่ง', type: 'STRING', required: false },
+      ],
+    });
+    const route = `${documentsPath}/templates/${template.id}`;
+    await owner.client.post(route).send({ agency: ' ', subject: 'เรื่องทดสอบ' }).expect(400);
+    await owner.client.post(route).send({ agency: 'หน่วยงาน ก' }).expect(400);
+    const emptyList = await owner.client.get(documentsPath).expect(200);
+    expect(emptyList.body).toEqual([]);
+
+    const { body: created } = await owner.client.post(route).send({
+      agency: ' หน่วยงาน ก ',
+      subject: ' งานวิจัย & พัฒนา <ทดสอบ> ',
+      userId: other.id,
+      documentTypeId,
+    }).expect(201);
+    const doc = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
+    expect(doc.body).toMatchObject({
+      userId: owner.id,
+      templateId: template.id,
+      documentType: { code: 'ANNOUNCEMENT' },
+      title: 'งานวิจัย & พัฒนา <ทดสอบ>',
+      status: 'DRAFT',
+      editorRevision: 0,
+      variables: {
+        definitions: template.variableDefinitions,
+        values: { agency: 'หน่วยงาน ก', subject: 'งานวิจัย & พัฒนา <ทดสอบ>' },
+      },
+    });
+    expect(doc.body.content.map((block: { content: string }) => block.content)).toEqual(
+      expect.arrayContaining(['ประกาศหน่วยงาน ก', 'เรื่อง งานวิจัย & พัฒนา <ทดสอบ>']),
+    );
+    await other.client.get(`${documentsPath}/${created.id}`).expect(403);
+    await other.client.get(`${documentsPath}/${created.id}/docx?revision=0`).expect(403);
+
+    const docx = await owner.client.get(`${documentsPath}/${created.id}/docx?revision=0`)
+      .buffer(true).parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+        res.on('error', done);
+      }).expect(200);
+    const generated = unzipSync(docx.body);
+    const source = unzipSync(await readFile(
+      new URL('../src/modules/documents/announcement.docx', import.meta.url),
+    ));
+    const bodyPath = 'word/document.xml';
+    const originalXml = strFromU8(source[bodyPath]);
+    const expectedXml = originalXml
+      .replace(/<w:t>…+<\/w:t>/, '<w:t>หน่วยงาน ก</w:t>')
+      .replace(/<w:t>…+<\/w:t>/, '<w:t>งานวิจัย &amp; พัฒนา &lt;ทดสอบ&gt;</w:t>');
+    const canonicalXml = new XMLSerializer().serializeToString(
+      new DOMParser().parseFromString(expectedXml, 'application/xml'),
+    );
+    expect(strFromU8(generated[bodyPath])).toBe(canonicalXml);
+    expect(Object.keys(generated).sort()).toEqual(Object.keys(source).sort());
+    for (const path of Object.keys(source).filter((path) => path !== bodyPath)) {
+      expect(generated[path]).toEqual(source[path]);
+    }
+
+    for (const body of ['', ' \n \t ']) {
+      const { body: empty } = await owner.client.post(route)
+        .send({ agency: 'หน่วยงาน ก', subject: 'งานวิจัย & พัฒนา <ทดสอบ>', body }).expect(201);
+      const { body: bytes } = await owner.client.get(`${documentsPath}/${empty.id}/docx?revision=0`)
+        .responseType('blob').expect(200);
+      expect(strFromU8(unzipSync(bytes)[bodyPath])).toBe(canonicalXml);
+    }
+
+    if (!prisma) throw new Error('Expected the database to be initialized');
+    await prisma.template.update({
+      where: { id: template.id },
+      data: { isActive: false, variableDefinitions: [] },
+    });
+    try {
+      await owner.client.post(route).send({ agency: 'หน่วยงาน ก', subject: 'เรื่องทดสอบ' }).expect(404);
+      const afterEdit = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
+      expect(afterEdit.body.variables).toEqual(doc.body.variables);
+      expect(afterEdit.body.content).toEqual(doc.body.content);
+    } finally {
+      await prisma.template.update({
+        where: { id: template.id },
+        data: { isActive: true, variableDefinitions: template.variableDefinitions },
+      });
+    }
+  });
+
+  it('creates editable Announcement body paragraphs and keeps their block IDs on save', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const paragraphs = [
+      'แจ้งผลการทดสอบ & <ข้อมูล>',
+      'รายละเอียดการดำเนินงาน '.repeat(20) + 'ตามกำหนด',
+      '',
+      'ให้ทราบโดยทั่วกัน 😀',
+      'จึงประกาศมาเพื่อทราบ',
+    ];
+    const body = paragraphs.join('\r\n');
+    const fields = {
+      agency: 'หน่วยงาน ก',
+      subject: 'ผลการทดสอบ',
+      body,
+      date: { year: 2026, month: 12, day: 17 },
+      signerName: 'สมใจ ใจดี',
+      position: 'ผู้อำนวยการ',
+    };
+    const { body: created } = await client.post(`${documentsPath}/templates/${template.id}`)
+      .send(fields).expect(201);
+    const path = `${documentsPath}/${created.id}`;
+    const initial = await client.get(path).expect(200);
+    const readDocx = (revision: number) => client.get(`${path}/docx?revision=${revision}`)
+      .buffer(true).parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+        res.on('error', done);
+      }).expect(200);
+
+    const xmlPath = 'word/document.xml';
+    const initialDocx = await readDocx(0);
+    const parts = unzipSync(initialDocx.body);
+    const xml = strFromU8(parts[xmlPath]);
+    const parsed = new DOMParser().parseFromString(xml, 'application/xml');
+    const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const wordBody = parsed.getElementsByTagNameNS(word, 'body').item(0)!;
+    const wordParagraphs = Array.from(wordBody.getElementsByTagNameNS(word, 'p'));
+    const wordTexts = wordParagraphs.map((paragraph) =>
+      Array.from(paragraph.getElementsByTagNameNS(word, 't')).map((node) => node.textContent).join(''),
+    );
+    const bodyStart = wordTexts.indexOf(paragraphs[0]);
+    expect(bodyStart).toBeGreaterThan(0);
+    const source = unzipSync(await readFile(
+      new URL('../src/modules/documents/announcement.docx', import.meta.url),
+    ));
+    const sourceDoc = new DOMParser().parseFromString(strFromU8(source[xmlPath]), 'application/xml');
+    const sourceParagraphs = Array.from(sourceDoc.getElementsByTagNameNS(word, 'p'));
+    const sourceBodyStart = sourceParagraphs.findIndex(
+      (paragraph) => paragraph.textContent.includes('(ข้อความ)'),
+    );
+    expect(sourceBodyStart).toBeGreaterThan(0);
+    const serializer = new XMLSerializer();
+    const paragraphProperties = (paragraph: typeof wordParagraphs[number]) =>
+      serializer.serializeToString(paragraph.getElementsByTagNameNS(word, 'pPr').item(0)!);
+    expect(paragraphProperties(wordParagraphs[bodyStart]))
+      .toBe(paragraphProperties(sourceParagraphs[sourceBodyStart]));
+    for (const paragraph of wordParagraphs.slice(bodyStart + 1, bodyStart + paragraphs.length)) {
+      expect(paragraphProperties(paragraph)).toBe(paragraphProperties(sourceParagraphs[sourceBodyStart + 1]));
+    }
+
+    expect(wordTexts[bodyStart - 1]).toMatch(/^-+$/);
+    expect(wordTexts.slice(bodyStart, bodyStart + paragraphs.length)).toEqual(paragraphs);
+    expect(wordTexts.slice(bodyStart + paragraphs.length)).toEqual(expect.arrayContaining([
+      'ประกาศ ณ วันที่ 17 ธันวาคม 2569',
+      '          (สมใจ ใจดี)',
+      '    ผู้อำนวยการ',
+    ]));
+    expect(wordTexts[bodyStart + paragraphs.length]).toBe('ประกาศ ณ วันที่ 17 ธันวาคม 2569');
+    expect(wordTexts.some((paragraph) => paragraph.includes('(ข้อความ)'))).toBe(false);
+    expect(wordParagraphs[bodyStart + 1].getElementsByTagNameNS(word, 'br').length).toBe(0);
+    expect(initial.body.content.slice(bodyStart, bodyStart + paragraphs.length))
+      .toEqual(paragraphs.map((content) => expect.objectContaining({
+        id: expect.any(String), type: 'paragraph', content,
+      })));
+    expect(initial.body.variables).toEqual({ definitions: template.variableDefinitions, values: fields });
+
+    const revisedText = 'ปรับปรุงผลการทดสอบ';
+    wordParagraphs[bodyStart].getElementsByTagNameNS(word, 't').item(0)!.textContent = revisedText;
+    parts[xmlPath] = strToU8(new XMLSerializer().serializeToString(parsed));
+    const revisionBytes = Buffer.from(zipSync(parts));
+    const saved = await client.put(`${path}/docx`).field('revision', '0')
+      .field('title', 'ผลการทดสอบ').attach('docx', revisionBytes, 'document.docx').expect(200);
+    expect(saved.body).toEqual({ editorRevision: 1 });
+    const reopened = await client.get(path).expect(200);
+    expect(reopened.body.editorRevision).toBe(1);
+    expect(reopened.body.content).toEqual(initial.body.content.map(
+      (block: { content: string }, index: number) =>
+        index === bodyStart ? { ...block, content: revisedText } : block,
+    ));
+    expect(reopened.body.variables).toEqual(initial.body.variables);
+    expect((await readDocx(1)).body).toEqual(revisionBytes);
+  });
+
+  it('creates and reopens an Announcement with a handwritten day slot', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const route = `${documentsPath}/templates/${template.id}`;
+    const fields = {
+      agency: 'เทศบาล',
+      subject: 'ประกาศทดสอบ',
+      date: { year: 2026, month: 12, day: null },
+      position: 'ผู้อำนวยการ',
+    };
+    const { body: created } = await client.post(route).send(fields).expect(201);
+    const detailPath = `${documentsPath}/${created.id}`;
+    const { body: detail } = await client.get(detailPath).expect(200);
+    expect(detail.variables).toEqual({ definitions: template.variableDefinitions, values: fields });
+    const paragraphs = detail.content.map((block: { content: string }) => block.content);
+    expect(paragraphs).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^ประกาศ ณ วันที่\u00a0{6,}ธันวาคม 2569$/u),
+      '    ผู้อำนวยการ',
+      '          (…………………………)',
+      '(ลงชื่อ) ',
+    ]));
+
+    const docx = await client.get(`${detailPath}/docx?revision=0`)
+      .buffer(true).parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+        res.on('error', done);
+      }).expect(200);
+    const xml = strFromU8(unzipSync(docx.body)['word/document.xml']);
+    expect(xml).toMatch(/<w:t xml:space="preserve">\u00a0{6,}ธันวาคม 2569<\/w:t>/u);
+
+    await client.put(`${detailPath}/docx`)
+      .field('revision', '0')
+      .field('title', fields.subject)
+      .attach('docx', docx.body, 'document.docx')
+      .expect(200);
+    const { body: reopened } = await client.get(detailPath).expect(200);
+    expect(reopened.editorRevision).toBe(1);
+    expect(reopened.variables).toEqual(detail.variables);
+    expect(reopened.content).toEqual(detail.content);
+  });
+
+  it('prints a full Thai date and places the supplied name inside the existing parentheses', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const fields = {
+      agency: 'เทศบาล',
+      subject: 'ประกาศทดสอบ',
+      date: { year: 2026, month: 12, day: 17 },
+      signerName: ' สมใจ ใจดี ',
+      position: ' ',
+    };
+    const { body: created } = await client.post(`${documentsPath}/templates/${template.id}`)
+      .send(fields).expect(201);
+    const { body: detail } = await client.get(`${documentsPath}/${created.id}`).expect(200);
+    expect(detail.variables).toEqual({
+      definitions: template.variableDefinitions,
+      values: { agency: fields.agency, subject: fields.subject, date: fields.date, signerName: 'สมใจ ใจดี' },
+    });
+    expect(detail.content.map((block: { content: string }) => block.content)).toEqual(expect.arrayContaining([
+      'ประกาศ ณ วันที่ 17 ธันวาคม 2569',
+      '(ลงชื่อ) ',
+      '          (สมใจ ใจดี)',
+      '    (ตำแหน่ง)',
+    ]));
+  });
+
+  it('rejects invalid Announcement dates before creating a document', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const route = `${documentsPath}/templates/${template.id}`;
+    const fields = { agency: 'เทศบาล', subject: 'ประกาศทดสอบ' };
+    for (const date of [
+      null,
+      [],
+      { year: 2026, month: 2 },
+      { year: 2026, month: 2, day: 29 },
+      { year: 2026, month: 13, day: null },
+      { year: '2026', month: 2, day: 1 },
+    ]) {
+      await client.post(route).send({ ...fields, date }).expect(400);
+    }
+    await client.post(route).send({ ...fields, signerName: 'สมใจ\nใจดี' }).expect(400);
+    await client.post(route).send({ ...fields, position: ['ผู้อำนวยการ'] }).expect(400);
+    expect((await client.get(documentsPath).expect(200)).body).toEqual([]);
+  });
+
+  it('rejects fields that cannot round trip as single-line DOCX text', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const route = `${documentsPath}/templates/${template.id}`;
+    for (const separator of ['\r', '\n', '\uD800', '\uDC00', '\uFFFD', '\u0000']) {
+      const invalid = `A${separator}B`;
+      await client.post(route).send({ agency: invalid, subject: 'Test subject' }).expect(400);
+      await client.post(route).send({ agency: 'Test agency', subject: invalid }).expect(400);
+    }
+    const list = await client.get(documentsPath).expect(200);
+    expect(list.body).toEqual([]);
+
+    const agency = 'หน่วยงาน 𠀋';
+    const subject = 'เรื่องทดสอบ 😀';
+    const { body: draft } = await client.post(route).send({ agency, subject }).expect(201);
+    const { body: detail } = await client.get(`${documentsPath}/${draft.id}`).expect(200);
+    expect(detail.title).toBe(subject);
+    expect(detail.variables.values).toEqual({ agency, subject });
+    expect(detail.content.map((block: { content: string }) => block.content)).toEqual(
+      expect.arrayContaining([`ประกาศ${agency}`, `เรื่อง ${subject}`]),
+    );
+  });
+
+  it('requires the dedicated Announcement endpoint regardless of template UUID casing', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    const upperCaseId = template.id.toUpperCase();
+    for (const templateId of [template.id, upperCaseId]) {
+      await client.post(documentsPath).send({ documentTypeId: template.documentTypeId, templateId }).expect(400);
+    }
+    const list = await client.get(documentsPath).expect(200);
+    expect(list.body).toEqual([]);
+    const { body: draft } = await client.post(`${documentsPath}/templates/${upperCaseId}`)
+      .send({ agency: 'Test agency', subject: 'Test subject' }).expect(201);
+    const detail = await client.get(`${documentsPath}/${draft.id}`).expect(200);
+    expect(detail.body).toMatchObject({ templateId: template.id, title: 'Test subject' });
+  });
+
+  it('keeps the Announcement template unavailable when required field definitions are malformed', async () => {
+    const { client } = await signIn();
+    const { body: template } = await client.get(`${documentsPath}/announcement-template`).expect(200);
+    if (!prisma) throw new Error('Expected the database to be initialized');
+
+    await prisma.template.update({
+      where: { id: template.id },
+      data: { variableDefinitions: [null, template.variableDefinitions[1]] },
+    });
+    try {
+      const unavailable = await client.get(`${documentsPath}/announcement-template`).expect(200);
+      expect(unavailable.text).toBe('');
+      await client.post(`${documentsPath}/templates/${template.id}`)
+        .send({ agency: 'Test agency', subject: 'Test subject' }).expect(404);
+      const list = await client.get(documentsPath).expect(200);
+      expect(list.body).toEqual([]);
+    } finally {
+      await prisma.template.update({
+        where: { id: template.id },
+        data: { variableDefinitions: template.variableDefinitions },
+      });
+    }
   });
 
   it('atomically stores a DOCX and stable AST, and rejects stale or invalid saves', async () => {
