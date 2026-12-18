@@ -165,6 +165,17 @@ export async function restoreDocument(id: string): Promise<void> {
   }
 }
 
+export async function deleteDocumentPermanently(id: string): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/permanent`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new DocumentsApiError(parseErrorMessage(data, response.status), response.status);
+  }
+}
+
 export async function getWorkingDocx(id: string, revision: number, signal?: AbortSignal): Promise<ArrayBuffer> {
   const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/docx?revision=${revision}`, {
     credentials: 'include', cache: 'no-store', signal,
