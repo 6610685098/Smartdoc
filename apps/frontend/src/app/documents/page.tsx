@@ -39,6 +39,9 @@ export default function DocumentsPage() {
       setTrashMessage('ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
     } catch (error) {
       setTrashError(error instanceof DocumentsApiError ? error.message : 'ย้ายเอกสารไปถังขยะไม่สำเร็จ กรุณาลองใหม่');
+      if (error instanceof DocumentsApiError && (error.statusCode === 404 || error.statusCode === 409)) {
+        await handleRetry();
+      }
     } finally {
       setTrashPending(false);
     }
