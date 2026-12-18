@@ -67,11 +67,11 @@ export default function DocumentsPage() {
   const [selectedIds, setSelectedIds] = useState(() => new Set<string>());
   const searchInput = useRef<HTMLInputElement>(null);
   const matchingDocuments = useMemo(() => {
-    const query = search.trim().normalize().toLowerCase();
+    const query = search.trim().normalize('NFKC').toLowerCase();
     return documents
       .filter((document) => (
         (!status || document.status === status) &&
-        (document.title || untitledDocumentName).normalize().toLowerCase().includes(query)
+        (document.title || untitledDocumentName).normalize('NFKC').toLowerCase().includes(query)
       ))
       .sort((left, right) => compareDocuments[sort](left, right) || left.id.localeCompare(right.id));
   }, [documents, search, status, sort]);
