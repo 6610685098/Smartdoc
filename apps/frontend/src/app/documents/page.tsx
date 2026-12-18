@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Home, Trash2 } from 'lucide-react';
@@ -28,6 +28,28 @@ import { DocumentList } from './_components/document-list';
 
 const DOCUMENTS_PER_PAGE = 6;
 const PAGES_PER_GROUP = 3;
+const thaiTitleCollator = new Intl.Collator('th-TH');
+const untitledDocumentName = 'เอกสารไม่มีชื่อ';
+
+const documentSortOptions = [
+  { value: 'recent', label: 'แก้ไขล่าสุด' },
+  { value: 'oldest', label: 'แก้ไขเก่าสุด' },
+  { value: 'title-asc', label: 'ชื่อตามลำดับอักษร' },
+  { value: 'title-desc', label: 'ชื่อย้อนลำดับอักษร' },
+] as const;
+
+type DocumentSort = (typeof documentSortOptions)[number]['value'];
+
+function compareDocumentTitles(left: DocumentDto, right: DocumentDto) {
+  return thaiTitleCollator.compare(left.title || untitledDocumentName, right.title || untitledDocumentName);
+}
+
+const compareDocuments: Record<DocumentSort, (left: DocumentDto, right: DocumentDto) => number> = {
+  recent: (left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
+  oldest: (left, right) => Date.parse(left.updatedAt) - Date.parse(right.updatedAt),
+  'title-asc': compareDocumentTitles,
+  'title-desc': (left, right) => compareDocumentTitles(right, left),
+};
 
 export default function DocumentsPage() {
   const router = useRouter();
@@ -35,6 +57,11 @@ export default function DocumentsPage() {
 
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<DocumentSort>('recent');
+  const sortedDocuments = useMemo(
+    () => [...documents].sort((left, right) => compareDocuments[sort](left, right) || left.id.localeCompare(right.id)),
+    [documents, sort],
+  );
   const listStart = useRef<HTMLDivElement>(null);
   const pageCount = Math.max(1, Math.ceil(documents.length / DOCUMENTS_PER_PAGE));
   const currentPage = Math.min(page, pageCount);
@@ -46,7 +73,7 @@ export default function DocumentsPage() {
   );
   const firstIndex = (currentPage - 1) * DOCUMENTS_PER_PAGE;
   // shortcut: paginate the loaded list, switch to API pagination if fetching all documents becomes slow.
-  const visibleDocuments = documents.slice(firstIndex, firstIndex + DOCUMENTS_PER_PAGE);
+  const visibleDocuments = sortedDocuments.slice(firstIndex, firstIndex + DOCUMENTS_PER_PAGE);
   const [isLoadingDocs, setIsLoadingDocs] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -207,6 +234,21 @@ export default function DocumentsPage() {
           />
         ) : (
           <div ref={listStart} tabIndex={-1} role="region" aria-label="รายการเอกสารในหน้านี้" className="space-y-4">
+            <label className="flex flex-wrap items-center justify-end gap-2 text-sm font-medium">
+              เรียงตาม
+              <select
+                value={sort}
+                onChange={(event) => {
+                  setSort(event.currentTarget.value as DocumentSort);
+                  setPage(1);
+                }}
+                className="rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {documentSortOptions.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
             <DocumentList documents={visibleDocuments} onMoveToTrash={handleMoveToTrash} trashPending={trashPending} />
             {pageCount > 1 && (
               <Pagination aria-label="แบ่งหน้าเอกสาร">
