@@ -597,6 +597,20 @@ describe('Document ownership over HTTP', () => {
     expect((await owner.get(`${documentsPath}/trash`).expect(200)).body).toEqual([]);
   });
 
+  it('rejects saving a draft that was open in the DOCX editor when it moved to Trash', async () => {
+    const { client } = await signIn();
+    const id = await createDocument(client, 'Open draft');
+    const detail = `${documentsPath}/${id}`;
+    await client.get(`${detail}/docx?revision=0`).expect(200);
+    const docx = await renderLegacyDocx([]);
+    await client.delete(detail).expect(200);
+    await client.put(`${detail}/docx`)
+      .field('revision', '0')
+      .field('title', 'Change while trashed')
+      .attach('docx', Buffer.from(docx), { filename: 'document.docx', contentType: WORKING_DOCX_TYPE })
+      .expect(404);
+  });
+
   it('lists the newest trashed document first and restores legacy trash to draft', async () => {
     if (!prisma) throw new Error('Expected the test database to be initialized');
     const { client } = await signIn();
