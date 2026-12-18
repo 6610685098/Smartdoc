@@ -1,0 +1,35 @@
+.theme {
+  --color-background: #f2f7fc;
+  --color-foreground: #102b49;
+  --color-card: #fff;
+  --color-card-foreground: var(--color-foreground);
+  --color-primary: #0b3762;
+  --color-primary-hover: #08294c;
+  --color-primary-foreground: #fff;
+  --color-secondary: #e5f1fb;
+  --color-secondary-foreground: var(--color-primary);
+  --color-muted: #eaf2fa;
+  --color-muted-foreground: #4d6178;
+  --color-accent: #006d9e;
+  --color-accent-soft: #e4f5fb;
+  --color-destructive: #b72a32;
+  --color-destructive-soft: #fcebed;
+  --color-border: #d0dfed;
+  --color-input: var(--color-border);
+  --color-ring: #007ba8;
+  --color-sidebar: var(--color-card);
+  --color-sidebar-foreground: var(--color-foreground);
+  --color-sidebar-border: var(--color-border);
+  --color-sidebar-accent: var(--color-secondary);
+  --color-sidebar-accent-foreground: var(--color-primary);
+
+  font-family: var(--font-ncsa), system-ui, sans-serif;
+}
+
+.hero {
+  --color-ring: #bae6fd;
+
+  background:
+    radial-gradient(ellipse at 92% 70%, #057fa1 0%, transparent 51%),
+    linear-gradient(113deg, #061b35 12%, #0a355e 72%, #074769 100%);
+}

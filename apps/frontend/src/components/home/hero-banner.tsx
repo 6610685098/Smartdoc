@@ -1,104 +1,56 @@
-'use client';
-
-import React from 'react';
 import Link from 'next/link';
 import type { AuthUser } from '@smartdoc/types';
 import { CreateAnnouncementLink } from '@/components/documents/create-announcement-link';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import styles from '@/styles/ncsa/theme.module.css';
 import { HeroArtwork } from './hero-artwork';
 
 export interface HeroBannerProps {
   user: AuthUser;
 }
 
+const creationSteps = ['เลือกเทมเพลต', 'กรอกข้อมูล', 'ตรวจทานและบันทึก'];
+
 export function HeroBanner({ user }: HeroBannerProps) {
   return (
     <section
       aria-label="แบนเนอร์ยินดีต้อนรับ"
-      className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-border bg-card p-6 sm:p-10 shadow-xs"
-      style={{
-        backgroundImage: 'radial-gradient(#DCE5F2 1.2px, transparent 1.2px)',
-        backgroundSize: '18px 18px',
-        backgroundPosition: 'right top',
-      }}
+      className={cn(styles.hero, 'grid items-center gap-6 overflow-hidden rounded-3xl p-6 text-white sm:p-10 lg:grid-cols-[minmax(0,1fr)_20rem]')}
     >
-      {/* Decorative background ring matching prototype */}
-      <div
-        className="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full border-[36px] border-accent/10"
-        aria-hidden="true"
-      />
+      <div className="min-w-0">
+        <h1 className="wrap-break-word text-3xl font-bold leading-tight sm:text-4xl">
+          สวัสดี คุณ{user.fullName}
+          <span className="mt-2 block text-lg font-medium text-sky-200 sm:text-2xl">
+            วันนี้ต้องการสร้างเอกสารอะไร
+          </span>
+        </h1>
+        <p className="mt-4 max-w-xl text-sm leading-relaxed text-blue-100 sm:text-base">
+          เริ่มต้นจากเอกสารเปล่าหรือเลือกเทมเพลตเอกสารราชการ พร้อมให้ AI ช่วยร่างเนื้อหา และตรวจทานด้วยตนเองก่อนนำไปใช้
+        </p>
 
-      <div className="relative z-1 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-        {/* Left column: Text & Actions */}
-        <div className="flex flex-col items-start lg:col-span-7 xl:col-span-8">
-          {/* Badge / Chip */}
-
-          {/* Greeting & Headline */}
-          <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-primary sm:text-3xl lg:text-4xl leading-snug">
-            สวัสดี คุณ{user.fullName}
-            <span className="mt-1 block text-lg sm:text-xl lg:text-2xl font-bold text-foreground">
-              วันนี้ต้องการสร้างเอกสารอะไร
-            </span>
-          </h1>
-
-          {/* Description */}
-          <p className="mt-3.5 max-w-xl text-sm sm:text-base leading-relaxed text-muted-foreground">
-            เริ่มต้นจากเอกสารเปล่าหรือเลือกเทมเพลตเอกสารราชการ พร้อมให้ AI ช่วยร่างเนื้อหา และตรวจทานด้วยตนเองก่อนนำไปใช้
-          </p>
-
-          {/* Action buttons */}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <CreateAnnouncementLink className="h-11 rounded-xl px-5" />
-
-            {/* View My Documents Link */}
-            <Link
-              href="/documents"
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-5 text-sm font-semibold text-accent shadow-2xs hover:bg-accent-soft hover:border-accent/40 transition-colors"
-            >
-              <span>ดูเอกสารของฉัน</span>
-              <span aria-hidden="true" className="font-bold">↓</span>
-            </Link>
-          </div>
-
-          {/* 3 Step Guide */}
-          <ul
-            aria-label="ขั้นตอนการทำงาน 3 ขั้นตอน"
-            className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm font-medium text-muted-foreground"
+        <div className="mt-6 flex flex-wrap gap-3">
+          <CreateAnnouncementLink className="h-11 bg-white text-primary hover:bg-sky-100" />
+          <Link
+            href="/documents"
+            className={cn(buttonVariants({ variant: 'outline' }), 'h-11 border-sky-200/60 bg-transparent text-white hover:bg-white/10 hover:text-white')}
           >
-            <li className="flex items-center gap-2">
-              <span
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white shadow-2xs"
-                aria-hidden="true"
-              >
-                1
-              </span>
-              <span>เลือกเทมเพลต</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <span
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white shadow-2xs"
-                aria-hidden="true"
-              >
-                2
-              </span>
-              <span>กรอกข้อมูล</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <span
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white shadow-2xs"
-                aria-hidden="true"
-              >
-                3
-              </span>
-              <span>ตรวจทานและบันทึก</span>
-            </li>
-          </ul>
+            ดูเอกสารของฉัน
+          </Link>
         </div>
 
-        {/* Right column: 3D Artwork Illustration */}
-        <div className="hidden lg:col-span-5 xl:col-span-4 lg:flex lg:justify-center lg:items-center">
-          <HeroArtwork />
-        </div>
+        <ol aria-label="ขั้นตอนการสร้างเอกสาร" className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm text-blue-100">
+          {creationSteps.map((step, index) => (
+            <li key={step} className="flex items-center gap-2">
+              <span className="grid size-5 place-items-center rounded-full bg-white/15 text-xs" aria-hidden="true">
+                {index + 1}
+              </span>
+              {step}
+            </li>
+          ))}
+        </ol>
       </div>
+      <div className="hidden lg:block"><HeroArtwork /></div>
     </section>
   );
 }
