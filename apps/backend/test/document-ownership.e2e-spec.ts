@@ -567,6 +567,75 @@ describe('Document ownership over HTTP', () => {
     expect(after.body).toMatchObject({ title: 'PDF test', editorRevision: 0, content: [original] });
   });
 
+  it('lets only the owner trash and restore documents while blocking active access', async () => {
+    const { client: owner } = await signIn();
+    const { client: other } = await signIn();
+    const id = await createDocument(owner, 'Final document');
+    const detail = `${documentsPath}/${id}`;
+
+    await owner.patch(detail).send({ status: 'TRASH' }).expect(400);
+    await owner.patch(detail).send({ status: 'FINAL' }).expect(200);
+    await owner.post(`${detail}/restore`).expect(404);
+    await other.delete(detail).expect(403);
+    await owner.delete(detail).expect(200);
+
+    expect((await owner.get(documentsPath).expect(200)).body).toEqual([]);
+    expect((await owner.get(`${documentsPath}/trash`).expect(200)).body).toEqual([
+      { id, title: 'Final document', deletedAt: expect.any(String) },
+    ]);
+    expect((await other.get(`${documentsPath}/trash`).expect(200)).body).toEqual([]);
+    await other.post(`${detail}/restore`).expect(404);
+    await owner.get(detail).expect(404);
+    await owner.patch(detail).send({ title: 'Change while trashed' }).expect(404);
+    await owner.get(`${detail}/docx?revision=1`).expect(404);
+    await owner.get(`${detail}/export/pdf?revision=1`).expect(404);
+
+    await owner.post(`${detail}/restore`).expect(200);
+    expect((await owner.get(detail).expect(200)).body).toMatchObject({
+      title: 'Final document', status: 'FINAL', deletedAt: null, statusBeforeTrash: null,
+    });
+    expect((await owner.get(`${documentsPath}/trash`).expect(200)).body).toEqual([]);
+  });
+
+  it('rejects saving a draft that was open in the DOCX editor when it moved to Trash', async () => {
+    const { client } = await signIn();
+    const id = await createDocument(client, 'Open draft');
+    const detail = `${documentsPath}/${id}`;
+    await client.get(`${detail}/docx?revision=0`).expect(200);
+    const docx = await renderLegacyDocx([]);
+    await client.delete(detail).expect(200);
+    await client.put(`${detail}/docx`)
+      .field('revision', '0')
+      .field('title', 'Change while trashed')
+      .attach('docx', Buffer.from(docx), { filename: 'document.docx', contentType: WORKING_DOCX_TYPE })
+      .expect(404);
+  });
+
+  it('lists the newest trashed document first and restores legacy trash to draft', async () => {
+    if (!prisma) throw new Error('Expected the test database to be initialized');
+    const { client } = await signIn();
+    const legacy = await createDocument(client, 'Legacy trash');
+    await prisma.document.update({
+      where: { id: legacy },
+      data: { status: 'TRASH', deletedAt: new Date('2020-01-01T00:00:00Z') },
+    });
+
+    const archived = await createDocument(client, 'Archived document');
+    await client.patch(`${documentsPath}/${archived}`).send({ status: 'ARCHIVED' }).expect(200);
+    await client.delete(`${documentsPath}/${archived}`).expect(200);
+    const trash = await client.get(`${documentsPath}/trash`).expect(200);
+    expect(trash.body.map((document: { id: string }) => document.id)).toEqual([archived, legacy]);
+
+    await client.post(`${documentsPath}/${archived}/restore`).expect(200);
+    await client.post(`${documentsPath}/${legacy}/restore`).expect(200);
+    const list = await client.get(documentsPath).expect(200);
+    expect(list.body).toHaveLength(2);
+    expect(list.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: archived, status: 'ARCHIVED' }),
+      expect.objectContaining({ id: legacy, status: 'DRAFT' }),
+    ]));
+  });
+
   it('returns 401 for document requests after the same client logs out', async () => {
     const { client } = await signIn();
     const id = await createDocument(client, 'Draft before logout');

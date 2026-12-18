@@ -1,12 +1,15 @@
-import { Clock, FileText } from 'lucide-react';
+import { Clock, FileText, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
 import { ExportDocumentMenu } from './export-document-button';
 
 export interface DocumentCardProps {
   document: DocumentDto;
+  onMoveToTrash?: (id: string) => void;
+  trashPending?: boolean;
 }
 
 /**
@@ -33,7 +36,7 @@ function formatThaiDateTime(dateString?: string): string {
   }
 }
 
-export function DocumentCard({ document }: DocumentCardProps) {
+export function DocumentCard({ document, onMoveToTrash, trashPending }: DocumentCardProps) {
   const title = document.title || 'เอกสารไม่มีชื่อ';
   const documentTypeName = document.documentType?.nameTh || 'เอกสาร';
   const lastUpdatedThai = formatThaiDateTime(document.updatedAt || document.createdAt);
@@ -94,9 +97,21 @@ export function DocumentCard({ document }: DocumentCardProps) {
         </div>
       </div>
 
-      <div className="relative z-10 shrink-0 focus-within:z-20">
+      <div className="relative z-10 flex flex-wrap items-center gap-2 shrink-0 focus-within:z-20">
         <ExportDocumentMenu id={document.id} title={title} variant="ellipsis"
           getSource={() => ({ revision: document.editorRevision })} />
+        {onMoveToTrash && (
+          <details className="relative z-10">
+            <summary className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md border hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={`การจัดการเอกสาร ${title}`}>
+              <Trash2 className="size-4" aria-hidden="true" />
+            </summary>
+            <div className="absolute right-0 top-full mt-2 w-max rounded-md border bg-card p-1 shadow-lg">
+              <Button type="button" variant="ghost" size="sm" disabled={trashPending} onClick={() => onMoveToTrash(document.id)}>
+                ย้ายไปถังขยะ
+              </Button>
+            </div>
+          </details>
+        )}
       </div>
     </div>
   );

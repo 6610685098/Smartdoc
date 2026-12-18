@@ -133,6 +133,7 @@ model Document {
   editorRevision       Int            @default(0) @map("editor_revision")
   variables            Json           @db.JsonB
   currentVersionNumber Int            @default(1) @map("current_version_number")
+  statusBeforeTrash    DocumentStatus?      @map("status_before_trash")
   deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz

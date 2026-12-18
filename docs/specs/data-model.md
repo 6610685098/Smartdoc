@@ -217,6 +217,7 @@ The central document entity holding the active draft and state.
 | `editor_revision` | INT | No | `0` | Optimistic concurrency counter for document edits |
 | `variables` | JSONB | No | - | Frozen variable schema + user input values |
 | `current_version_number` | INT | No | `1` | Checkpoint counter |
+| `status_before_trash` | `DocumentStatus` | Yes | `NULL` | Previous active status for restoration. Legacy Trash entries fall back to `DRAFT`. |
 | `deleted_at` | TIMESTAMPTZ | Yes | `NULL` | Soft delete timestamp (for `TRASH`) |
 | `created_at` | TIMESTAMPTZ | No | `now()` | Timestamp |
 | `updated_at` | TIMESTAMPTZ | No | Auto | Timestamp |
@@ -550,6 +551,7 @@ model Document {
   workingDocx          Bytes?         @map("working_docx") @db.ByteA
   editorRevision       Int            @default(0) @map("editor_revision")
   currentVersionNumber Int            @default(1) @map("current_version_number")
+  statusBeforeTrash    DocumentStatus?      @map("status_before_trash")
   deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz

@@ -128,6 +128,43 @@ export async function getDocument(id: string, signal?: AbortSignal): Promise<Doc
   return data;
 }
 
+export type TrashedDocument = Pick<DocumentDto, 'id' | 'title'> & { deletedAt: string };
+
+export async function listTrashedDocuments(signal?: AbortSignal): Promise<TrashedDocument[]> {
+  const response = await fetch(`${getApiBaseUrl()}/documents/trash`, {
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new DocumentsApiError(parseErrorMessage(data, response.status), response.status);
+  }
+  return data;
+}
+
+export async function moveDocumentToTrash(id: string): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new DocumentsApiError(parseErrorMessage(data, response.status), response.status);
+  }
+}
+
+export async function restoreDocument(id: string): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new DocumentsApiError(parseErrorMessage(data, response.status), response.status);
+  }
+}
+
 export async function getWorkingDocx(id: string, revision: number, signal?: AbortSignal): Promise<ArrayBuffer> {
   const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/docx?revision=${revision}`, {
     credentials: 'include', cache: 'no-store', signal,

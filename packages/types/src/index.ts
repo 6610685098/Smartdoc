@@ -200,7 +200,7 @@ export interface CreateDocumentRequest {
 
 export interface UpdateDocumentRequest {
   title?: string;
-  status?: DocumentStatus;
+  status?: Exclude<DocumentStatus, 'TRASH'>;
   content?: AstBlock[];
   variables?: DocumentVariables;
 }
