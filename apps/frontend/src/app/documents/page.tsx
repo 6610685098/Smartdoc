@@ -4,10 +4,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Home, Trash2 } from 'lucide-react';
-import type { DocumentDto } from '@smartdoc/types';
+import type { DocumentDto, DocumentStatus } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { CreateAnnouncementLink } from '@/components/documents/create-announcement-link';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Pagination,
   PaginationContent,
@@ -18,10 +18,12 @@ import {
   PaginationPrevious,
 } from '@/components/ui/pagination';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/documents/page-header';
 import { LoadingState } from '@/components/documents/loading-state';
 import { ErrorState } from '@/components/documents/error-state';
 import { EmptyState } from '@/components/documents/empty-state';
+import { documentStatusConfig } from '@/components/documents/document-status-badge';
 import { listDocuments, moveDocumentToTrash, DocumentsApiError } from '@/lib/documents-api';
 import { useAuth } from '@/hooks/use-auth';
 import { DocumentList } from './_components/document-list';
@@ -30,6 +32,8 @@ const DOCUMENTS_PER_PAGE = 6;
 const PAGES_PER_GROUP = 3;
 const thaiTitleCollator = new Intl.Collator('th-TH');
 const untitledDocumentName = 'เอกสารไม่มีชื่อ';
+const filterStatuses = ['DRAFT', 'FINAL', 'ARCHIVED'] as const satisfies readonly DocumentStatus[];
+const filterControlClass = 'rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const documentSortOptions = [
   { value: 'recent', label: 'แก้ไขล่าสุด' },
@@ -58,12 +62,21 @@ export default function DocumentsPage() {
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<DocumentSort>('recent');
-  const sortedDocuments = useMemo(
-    () => [...documents].sort((left, right) => compareDocuments[sort](left, right) || left.id.localeCompare(right.id)),
-    [documents, sort],
-  );
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<(typeof filterStatuses)[number] | ''>('');
+  const [selectedIds, setSelectedIds] = useState(() => new Set<string>());
+  const searchInput = useRef<HTMLInputElement>(null);
+  const matchingDocuments = useMemo(() => {
+    const query = search.trim().normalize('NFKC').toLowerCase();
+    return documents
+      .filter((document) => (
+        (!status || document.status === status) &&
+        (document.title || untitledDocumentName).normalize('NFKC').toLowerCase().includes(query)
+      ))
+      .sort((left, right) => compareDocuments[sort](left, right) || left.id.localeCompare(right.id));
+  }, [documents, search, status, sort]);
   const listStart = useRef<HTMLDivElement>(null);
-  const pageCount = Math.max(1, Math.ceil(documents.length / DOCUMENTS_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(matchingDocuments.length / DOCUMENTS_PER_PAGE));
   const currentPage = Math.min(page, pageCount);
   const firstPageInGroup = Math.floor((currentPage - 1) / PAGES_PER_GROUP) * PAGES_PER_GROUP + 1;
   const lastPageInGroup = Math.min(firstPageInGroup + PAGES_PER_GROUP - 1, pageCount);
@@ -73,13 +86,26 @@ export default function DocumentsPage() {
   );
   const firstIndex = (currentPage - 1) * DOCUMENTS_PER_PAGE;
   // shortcut: paginate the loaded list, switch to API pagination if fetching all documents becomes slow.
-  const visibleDocuments = sortedDocuments.slice(firstIndex, firstIndex + DOCUMENTS_PER_PAGE);
+  const visibleDocuments = matchingDocuments.slice(firstIndex, firstIndex + DOCUMENTS_PER_PAGE);
+  const selectedOnPage = visibleDocuments.filter((document) => selectedIds.has(document.id)).length;
+  const allOnPageSelected = visibleDocuments.length > 0 && selectedOnPage === visibleDocuments.length;
   const [isLoadingDocs, setIsLoadingDocs] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [trashPending, setTrashPending] = useState(false);
   const [trashMessage, setTrashMessage] = useState('');
   const [trashError, setTrashError] = useState('');
+
+  function updateSelection(ids: string[], selected: boolean) {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      for (const id of ids) {
+        if (selected) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
 
   async function handleMoveToTrash(id: string) {
     setTrashPending(true);
@@ -89,6 +115,7 @@ export default function DocumentsPage() {
       await moveDocumentToTrash(id);
       const remaining = documents.filter((document) => document.id !== id);
       setDocuments(remaining);
+      updateSelection([id], false);
       setPage((current) => Math.min(current, Math.max(1, Math.ceil(remaining.length / DOCUMENTS_PER_PAGE))));
       setTrashMessage('ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
     } catch (error) {
@@ -146,6 +173,7 @@ export default function DocumentsPage() {
       setErrorMessage(null);
       const data = await listDocuments();
       setDocuments(data);
+      setSelectedIds((previous) => new Set(data.filter((document) => previous.has(document.id)).map((document) => document.id)));
       setPage((current) => Math.min(current, Math.max(1, Math.ceil(data.length / DOCUMENTS_PER_PAGE))));
     } catch (err: unknown) {
       if (err instanceof DocumentsApiError) {
@@ -233,57 +261,134 @@ export default function DocumentsPage() {
             showCreateButton={true}
           />
         ) : (
-          <div ref={listStart} tabIndex={-1} role="region" aria-label="รายการเอกสารในหน้านี้" className="space-y-4">
-            <label className="flex flex-wrap items-center justify-end gap-2 text-sm font-medium">
-              เรียงตาม
-              <select
-                value={sort}
-                onChange={(event) => {
-                  setSort(event.currentTarget.value as DocumentSort);
-                  setPage(1);
-                }}
-                className="rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {documentSortOptions.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </label>
-            <DocumentList documents={visibleDocuments} onMoveToTrash={handleMoveToTrash} trashPending={trashPending} />
-            {pageCount > 1 && (
-              <Pagination aria-label="แบ่งหน้าเอกสาร">
-                <span role="status" className="sr-only">หน้า {currentPage} จาก {pageCount}</span>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)} />
-                  </PaginationItem>
-                  {firstPageInGroup > 1 && (
-                    <>
-                      <PaginationItem>
-                        <PaginationLink aria-label="หน้า 1" onClick={() => changePage(1)}>1</PaginationLink>
-                      </PaginationItem>
-                      <PaginationItem><PaginationEllipsis /></PaginationItem>
-                    </>
-                  )}
-                  {groupPages.map((pageNumber) => (
-                    <PaginationItem key={pageNumber}>
-                      <PaginationLink
-                        aria-label={`หน้า ${pageNumber}`}
-                        isActive={pageNumber === currentPage}
-                        onClick={() => changePage(pageNumber)}
-                      >
-                        {pageNumber}
-                      </PaginationLink>
-                    </PaginationItem>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex min-w-0 flex-[1_1_14rem] flex-col gap-1.5 text-sm font-medium">
+                ค้นหาจากชื่อเอกสาร
+                <input
+                  ref={searchInput}
+                  type="search"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.currentTarget.value);
+                    setPage(1);
+                  }}
+                  className={filterControlClass}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                สถานะ
+                <select
+                  value={status}
+                  onChange={(event) => {
+                    setStatus(event.currentTarget.value as typeof status);
+                    setPage(1);
+                  }}
+                  className={filterControlClass}
+                >
+                  <option value="">ทุกสถานะ</option>
+                  {filterStatuses.map((value) => (
+                    <option key={value} value={value}>{documentStatusConfig[value].label}</option>
                   ))}
-                  {lastPageInGroup < pageCount && (
-                    <PaginationItem><PaginationEllipsis /></PaginationItem>
-                  )}
-                  <PaginationItem>
-                    <PaginationNext disabled={currentPage === pageCount} onClick={() => changePage(currentPage + 1)} />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                เรียงตาม
+                <select
+                  value={sort}
+                  onChange={(event) => {
+                    setSort(event.currentTarget.value as DocumentSort);
+                    setPage(1);
+                  }}
+                  className={filterControlClass}
+                >
+                  {documentSortOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              {visibleDocuments.length > 0 && (
+                <label className="flex cursor-pointer items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={allOnPageSelected}
+                    ref={(input) => {
+                      if (input) input.indeterminate = selectedOnPage > 0 && !allOnPageSelected;
+                    }}
+                    onChange={(event) => updateSelection(visibleDocuments.map((document) => document.id), event.currentTarget.checked)}
+                    className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  />
+                  เลือกทั้งหมดในหน้านี้
+                </label>
+              )}
+              <span role="status">เลือกแล้ว {selectedIds.size} รายการ</span>
+              <Button type="button" variant="outline" size="sm" disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>
+                ล้างการเลือก
+              </Button>
+            </div>
+            {matchingDocuments.length === 0 ? (
+              <Card className="flex flex-col items-center gap-3 border-dashed p-8 text-center">
+                <p className="font-semibold">ไม่พบเอกสาร</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('');
+                    setStatus('');
+                    setPage(1);
+                    searchInput.current?.focus();
+                  }}
+                >
+                  ล้างการค้นหาและตัวกรอง
+                </Button>
+              </Card>
+            ) : (
+              <div ref={listStart} tabIndex={-1} role="region" aria-label="รายการเอกสารในหน้านี้" className="space-y-4">
+                <DocumentList
+                  documents={visibleDocuments}
+                  selectedIds={selectedIds}
+                  onSelect={(id, selected) => updateSelection([id], selected)}
+                  onMoveToTrash={handleMoveToTrash}
+                  trashPending={trashPending}
+                />
+                {pageCount > 1 && (
+                  <Pagination aria-label="แบ่งหน้าเอกสาร">
+                    <span role="status" className="sr-only">หน้า {currentPage} จาก {pageCount}</span>
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)} />
+                      </PaginationItem>
+                      {firstPageInGroup > 1 && (
+                        <>
+                          <PaginationItem>
+                            <PaginationLink aria-label="หน้า 1" onClick={() => changePage(1)}>1</PaginationLink>
+                          </PaginationItem>
+                          <PaginationItem><PaginationEllipsis /></PaginationItem>
+                        </>
+                      )}
+                      {groupPages.map((pageNumber) => (
+                        <PaginationItem key={pageNumber}>
+                          <PaginationLink
+                            aria-label={`หน้า ${pageNumber}`}
+                            isActive={pageNumber === currentPage}
+                            onClick={() => changePage(pageNumber)}
+                          >
+                            {pageNumber}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ))}
+                      {lastPageInGroup < pageCount && (
+                        <PaginationItem><PaginationEllipsis /></PaginationItem>
+                      )}
+                      <PaginationItem>
+                        <PaginationNext disabled={currentPage === pageCount} onClick={() => changePage(currentPage + 1)} />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                )}
+              </div>
             )}
           </div>
         )}

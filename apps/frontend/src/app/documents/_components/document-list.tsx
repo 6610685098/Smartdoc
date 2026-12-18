@@ -4,6 +4,8 @@ import { DocumentCard } from '@/components/documents/document-card';
 
 export interface DocumentListProps {
   documents: DocumentDto[];
+  selectedIds: ReadonlySet<string>;
+  onSelect: (id: string, selected: boolean) => void;
   onMoveToTrash: (id: string) => void;
   trashPending: boolean;
 }
@@ -11,7 +13,7 @@ export interface DocumentListProps {
 /**
  * List container for rendering document cards.
  */
-export function DocumentList({ documents, onMoveToTrash, trashPending }: DocumentListProps) {
+export function DocumentList({ documents, selectedIds, onSelect, onMoveToTrash, trashPending }: DocumentListProps) {
   return (
     <section aria-label="รายการเอกสารราชการ" className="w-full">
       <ul
@@ -21,7 +23,13 @@ export function DocumentList({ documents, onMoveToTrash, trashPending }: Documen
       >
         {documents.map((doc) => (
           <li key={doc.id}>
-            <DocumentCard document={doc} onMoveToTrash={onMoveToTrash} trashPending={trashPending} />
+            <DocumentCard
+              document={doc}
+              selected={selectedIds.has(doc.id)}
+              onSelect={onSelect}
+              onMoveToTrash={onMoveToTrash}
+              trashPending={trashPending}
+            />
           </li>
         ))}
       </ul>

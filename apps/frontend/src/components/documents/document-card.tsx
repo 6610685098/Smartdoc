@@ -8,6 +8,8 @@ import { ExportDocumentMenu } from './export-document-button';
 
 export interface DocumentCardProps {
   document: DocumentDto;
+  selected?: boolean;
+  onSelect?: (id: string, selected: boolean) => void;
   onMoveToTrash?: (id: string) => void;
   trashPending?: boolean;
 }
@@ -36,7 +38,7 @@ function formatThaiDateTime(dateString?: string): string {
   }
 }
 
-export function DocumentCard({ document, onMoveToTrash, trashPending }: DocumentCardProps) {
+export function DocumentCard({ document, selected, onSelect, onMoveToTrash, trashPending }: DocumentCardProps) {
   const title = document.title || 'เอกสารไม่มีชื่อ';
   const documentTypeName = document.documentType?.nameTh || 'เอกสาร';
   const lastUpdatedThai = formatThaiDateTime(document.updatedAt || document.createdAt);
@@ -47,6 +49,15 @@ export function DocumentCard({ document, onMoveToTrash, trashPending }: Document
     >
       {/* Left: Icon and Document Info */}
       <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+        {onSelect && (
+          <input
+            type="checkbox"
+            aria-label={`เลือกเอกสาร ${title}`}
+            checked={selected}
+            onChange={(event) => onSelect(document.id, event.currentTarget.checked)}
+            className="relative z-10 size-4 shrink-0 self-center accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          />
+        )}
         {/* Document Icon */}
         <div
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary shadow-2xs mt-0.5 sm:mt-0"

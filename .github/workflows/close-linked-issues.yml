@@ -1,0 +1,109 @@
+name: Close linked issues on develop
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [closed]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  close-issues:
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close issues named in the merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from html.parser import HTMLParser
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+          from uuid import uuid4
+
+          directive = r"(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#([1-9][0-9]*)"
+          closing_line = re.compile(rf"^ {{0,3}}{directive}(?=[ \t]*\r?$)", re.I | re.M)
+          void_tags = set("area base br col embed hr img input link meta param source track wbr".split())
+
+          def closing_numbers(text):
+              for line in text.splitlines():
+                  match = rendered_closing_line.fullmatch(line)
+                  if match:
+                      yield match[1]
+
+          class ClosingParagraphs(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.tags = []
+                  self.paragraph = []
+                  self.numbers = set()
+
+              def handle_starttag(self, tag, attrs):
+                  if self.tags == ["p"]:
+                      self.paragraph.append("\n" if tag == "br" else "\0")
+                  if tag not in void_tags:
+                      self.tags.append(tag)
+
+              def handle_endtag(self, tag):
+                  if self.tags == ["p"] and tag == "p":
+                      self.numbers.update(closing_numbers("".join(self.paragraph)))
+                      self.paragraph.clear()
+                  if self.tags and self.tags[-1] == tag:
+                      self.tags.pop()
+
+              def handle_data(self, data):
+                  if self.tags == ["p"]:
+                      self.paragraph.append(data)
+
+          def github_request(path, method="GET", data=None):
+              request = Request(
+                  os.environ["GITHUB_API_URL"] + path,
+                  method=method,
+                  data=None if data is None else json.dumps(data).encode(),
+                  headers={
+                      "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urlopen(request, timeout=30) as response:
+                  return response.read()
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              body = json.load(event)["pull_request"]["body"] or ""
+          marker = " smartdoc" + uuid4().hex
+          marked_body, candidate_count = closing_line.subn(lambda match: match[0] + marker, body)
+          if not candidate_count:
+              raise SystemExit(0)
+
+          # Preserve the identity of each directive through Markdown rendering.
+          rendered_closing_line = re.compile(rf"{directive}{marker}", re.I)
+          paragraphs = ClosingParagraphs()
+          paragraphs.feed(github_request("/markdown", "POST", {"text": marked_body, "mode": "gfm"}).decode())
+          paragraphs.close()
+
+          failed = False
+          for number in sorted(paragraphs.numbers):
+              path = "/repos/" + os.environ["GITHUB_REPOSITORY"] + "/issues/" + number
+              try:
+                  issue = json.loads(github_request(path))
+              except HTTPError as error:
+                  if error.code != 404:
+                      print(f"Could not read #{number}: HTTP {error.code}")
+                      failed = True
+                  continue
+              if "pull_request" in issue or issue["state"] != "open":
+                  continue
+              try:
+                  github_request(path, "PATCH", {"state": "closed", "state_reason": "completed"})
+              except HTTPError as error:
+                  print(f"Could not close #{number}: HTTP {error.code}")
+                  failed = True
+          raise SystemExit(int(failed))
+          PY

@@ -8,7 +8,7 @@ export interface DocumentStatusBadgeProps {
   className?: string;
 }
 
-const STATUS_CONFIG: Record<
+export const documentStatusConfig: Record<
   DocumentStatus,
   { label: string; variant: 'default' | 'secondary' | 'accent' | 'destructive' | 'success' | 'warning' | 'outline' }
 > = {
@@ -31,7 +31,7 @@ const STATUS_CONFIG: Record<
 };
 
 export function DocumentStatusBadge({ status, className }: DocumentStatusBadgeProps) {
-  const config = STATUS_CONFIG[status] ?? {
+  const config = documentStatusConfig[status] ?? {
     label: status,
     variant: 'outline',
   };
