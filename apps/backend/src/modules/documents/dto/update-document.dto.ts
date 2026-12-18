@@ -1,7 +1,8 @@
 import { IsArray, IsEnum, IsInt, IsObject, IsOptional, IsString, MaxLength, Min, ValidateIf } from 'class-validator';
 import type { AstBlock, DocumentStatus, DocumentVariables, UpdateDocumentRequest } from '@smartdoc/types';
 
-const DOCUMENT_STATUSES: DocumentStatus[] = ['DRAFT', 'FINAL', 'ARCHIVED', 'TRASH'];
+type ActiveDocumentStatus = Exclude<DocumentStatus, 'TRASH'>;
+const DOCUMENT_STATUSES: ActiveDocumentStatus[] = ['DRAFT', 'FINAL', 'ARCHIVED'];
 
 export class UpdateDocumentDto implements UpdateDocumentRequest {
   @IsOptional()
@@ -14,11 +15,11 @@ export class UpdateDocumentDto implements UpdateDocumentRequest {
   @Min(0)
   expectedRevision?: number;
 
-  @IsOptional()
+  @ValidateIf((_dto, value) => value !== undefined)
   @IsEnum(DOCUMENT_STATUSES, {
-    message: 'สถานะเอกสารต้องเป็น DRAFT, FINAL, ARCHIVED หรือ TRASH',
+    message: 'สถานะเอกสารต้องเป็น DRAFT, FINAL หรือ ARCHIVED',
   })
-  status?: DocumentStatus;
+  status?: ActiveDocumentStatus;
 
   @IsOptional()
   @IsArray({ message: 'เนื้อหาเอกสาร (content) ต้องเป็น Array ของ AST Blocks' })
