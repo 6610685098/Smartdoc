@@ -1,36 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DocumentDto } from '@smartdoc/types';
 import { listDocuments, DocumentsApiError } from '@/lib/documents-api';
-import { Button } from '@/components/ui/button';
+import { DocumentCard } from '@/components/documents/document-card';
 import { LoadingState } from '@/components/documents/loading-state';
 import { ErrorState } from '@/components/documents/error-state';
 import { EmptyState } from '@/components/documents/empty-state';
-
-/**
- * Format timestamp into standard Thai date-time display
- * (e.g., "1 ต.ค. 2569 09:15 น.")
- */
-function formatThaiDateTime(dateString?: string | null): string {
-  if (!dateString) return '-';
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    const formatted = new Intl.DateTimeFormat('th-TH', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(d);
-    return `${formatted} น.`;
-  } catch {
-    return dateString;
-  }
-}
 
 export function RecentAnnouncements() {
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
@@ -120,65 +96,13 @@ export function RecentAnnouncements() {
       )}
 
       {!isLoading && !error && sortedDocuments.length > 0 && (
-        <div className="space-y-3" role="feed" aria-label="รายการเอกสารล่าสุด">
+        <ul role="list" className="space-y-3" aria-label="รายการเอกสารล่าสุด">
           {sortedDocuments.map((doc) => (
-            <div
-              key={doc.id}
-              className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-2xs transition-shadow hover:shadow-xs"
-              role="article"
-              aria-label={`เอกสาร: ${doc.title}`}
-            >
-              {/* Left: Document Icon & Details */}
-              <div className="flex items-center gap-4 min-w-0 flex-1">
-                <div
-                  className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary font-bold shadow-2xs"
-                  aria-hidden="true"
-                >
-                  <FileText className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <h3
-                    className="text-sm sm:text-base font-bold text-foreground truncate"
-                    title={doc.title}
-                  >
-                    {doc.title || 'เอกสารไม่มีชื่อ'}
-                  </h3>
-
-                  <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-[#066A7A]">
-                      {doc.documentType?.nameTh || 'เอกสาร'}
-                    </span>
-
-                    <span className="text-muted-foreground font-normal">
-                      บันทึกล่าสุด {formatThaiDateTime(doc.updatedAt || doc.createdAt)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right: Read-only disabled action button with accessible explanation */}
-              <div className="shrink-0">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled
-                  aria-disabled="true"
-                  aria-describedby={`desc-open-${doc.id}`}
-                  title="ฟังก์ชันเปิดเอกสารยังไม่อยู่ในขอบเขตการทำงานรอบนี้"
-                  className="gap-1.5 opacity-60 cursor-not-allowed hover:bg-card text-xs font-semibold"
-                >
-                  <span>เปิดเอกสาร</span>
-                  <span aria-hidden="true">→</span>
-                </Button>
-                <span id={`desc-open-${doc.id}`} className="sr-only">
-                  ฟังก์ชันเปิดเอกสารยังไม่อยู่ในขอบเขตการทำงานรอบนี้
-                </span>
-              </div>
-            </div>
+            <li key={doc.id}>
+              <DocumentCard document={doc} />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );

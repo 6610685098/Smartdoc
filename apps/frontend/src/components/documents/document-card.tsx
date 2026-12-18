@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
-import { ExportDocumentMenu } from '@/components/documents/export-document-button';
+import { ExportDocumentMenu } from './export-document-button';
 
 export interface DocumentCardProps {
   document: DocumentDto;

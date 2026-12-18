@@ -1,6 +1,6 @@
 import React from 'react';
 import type { DocumentDto } from '@smartdoc/types';
-import { DocumentCard } from './document-card';
+import { DocumentCard } from '@/components/documents/document-card';
 
 export interface DocumentListProps {
   documents: DocumentDto[];
