@@ -123,7 +123,7 @@ export default function DocumentsPage() {
     });
   }
 
-  async function handleMoveToTrash(ids: string[], bulk = false) {
+  async function handleMoveToTrash(ids: string[], mode: 'single' | 'bulk') {
     if (trashInFlight.current || ids.length === 0) return;
 
     trashInFlight.current = true;
@@ -142,28 +142,18 @@ export default function DocumentsPage() {
         }
       }
 
-      const possiblyTrashed = [...failed].filter(([, error]) => (
-        error instanceof DocumentsApiError && (error.statusCode === 404 || error.statusCode === 409)
-      ));
       const alreadyTrashed = new Set<string>();
       const unavailable = new Set<string>();
-      if (possiblyTrashed.length > 0) {
-        try {
-          const trash = new Set((await listTrashedDocuments()).map((document) => document.id));
-          for (const [id] of possiblyTrashed) {
-            if (trash.has(id)) alreadyTrashed.add(id);
+      if (failed.size > 0) {
+        const active = await listDocuments().catch(() => null);
+        const trash = await listTrashedDocuments().catch(() => null);
+        if (Array.isArray(trash)) {
+          const trashedIds = new Set(trash.map((document) => document.id));
+          const activeIds = Array.isArray(active) ? new Set(active.map((document) => document.id)) : null;
+          for (const id of failed.keys()) {
+            if (trashedIds.has(id)) alreadyTrashed.add(id);
+            else if (activeIds && !activeIds.has(id)) unavailable.add(id);
           }
-          const missing = possiblyTrashed.filter(([id, error]) => (
-            !alreadyTrashed.has(id) && error instanceof DocumentsApiError && error.statusCode === 404
-          ));
-          if (missing.length > 0) {
-            const active = new Set((await listDocuments()).map((document) => document.id));
-            for (const [id] of missing) {
-              if (!active.has(id)) unavailable.add(id);
-            }
-          }
-        } catch {
-          // Keep unverified entries available for retry.
         }
       }
 
@@ -173,7 +163,7 @@ export default function DocumentsPage() {
 
       const summary = [];
       if (moved.size) {
-        summary.push(bulk ? `ย้ายไปถังขยะแล้ว ${moved.size} รายการ` : 'ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
+        summary.push(mode === 'bulk' ? `ย้ายไปถังขยะแล้ว ${moved.size} รายการ` : 'ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
       }
       if (alreadyTrashed.size) summary.push(`อยู่ในถังขยะแล้ว ${alreadyTrashed.size} รายการ`);
       if (unavailable.size) summary.push(`ไม่พบเอกสารในรายการแล้ว ${unavailable.size} รายการ`);
@@ -182,7 +172,7 @@ export default function DocumentsPage() {
       const retryCount = failed.size - alreadyTrashed.size - unavailable.size;
       if (retryCount > 0) {
         const singleError = failed.get(ids[0]);
-        setTrashError(bulk
+        setTrashError(mode === 'bulk'
           ? `ย้ายไม่สำเร็จ ${retryCount} รายการ กรุณาลองใหม่`
           : singleError instanceof DocumentsApiError
             ? singleError.message
@@ -191,7 +181,7 @@ export default function DocumentsPage() {
     } finally {
       trashInFlight.current = false;
       setTrashPending(false);
-      if (bulk) setBulkTrashOpen(false);
+      if (mode === 'bulk') setBulkTrashOpen(false);
     }
   }
 
@@ -427,7 +417,7 @@ export default function DocumentsPage() {
                       type="button"
                       variant="destructive"
                       disabled={trashPending}
-                      onClick={() => void handleMoveToTrash(selectedDocuments.map((document) => document.id), true)}
+                      onClick={() => void handleMoveToTrash(selectedDocuments.map((document) => document.id), 'bulk')}
                     >
                       {trashPending ? 'กำลังย้ายไปถังขยะ…' : 'ยืนยันย้ายไปถังขยะ'}
                     </Button>
@@ -457,7 +447,7 @@ export default function DocumentsPage() {
                   documents={visibleDocuments}
                   selectedIds={selectedIds}
                   onSelect={(id, selected) => updateSelection([id], selected)}
-                  onMoveToTrash={(id) => void handleMoveToTrash([id])}
+                  onMoveToTrash={(id) => void handleMoveToTrash([id], 'single')}
                   trashPending={trashPending}
                 />
                 {pageCount > 1 && (
