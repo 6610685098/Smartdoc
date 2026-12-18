@@ -3,16 +3,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Home } from 'lucide-react';
+import { Home, Trash2 } from 'lucide-react';
 import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { CreateAnnouncementLink } from '@/components/documents/create-announcement-link';
+import { buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/documents/page-header';
 import { LoadingState } from '@/components/documents/loading-state';
 import { ErrorState } from '@/components/documents/error-state';
 import { EmptyState } from '@/components/documents/empty-state';
-import { listDocuments, DocumentsApiError } from '@/lib/documents-api';
+import { listDocuments, moveDocumentToTrash, DocumentsApiError } from '@/lib/documents-api';
 import { useAuth } from '@/hooks/use-auth';
 import { DocumentList } from './_components/document-list';
 
@@ -23,6 +24,25 @@ export default function DocumentsPage() {
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
   const [isLoadingDocs, setIsLoadingDocs] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [trashPending, setTrashPending] = useState(false);
+  const [trashMessage, setTrashMessage] = useState('');
+  const [trashError, setTrashError] = useState('');
+
+  async function handleMoveToTrash(id: string) {
+    setTrashPending(true);
+    setTrashMessage('');
+    setTrashError('');
+    try {
+      await moveDocumentToTrash(id);
+      setDocuments((current) => current.filter((document) => document.id !== id));
+      setTrashMessage('ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว');
+    } catch (error) {
+      setTrashError(error instanceof DocumentsApiError ? error.message : 'ย้ายเอกสารไปถังขยะไม่สำเร็จ กรุณาลองใหม่');
+    } finally {
+      setTrashPending(false);
+    }
+  }
 
   // Redirect to login if user is not authenticated
   useEffect(() => {
@@ -125,9 +145,17 @@ export default function DocumentsPage() {
             )
           }
           action={
-            <CreateAnnouncementLink />
+            <>
+              <Link href="/documents/trash" className={buttonVariants({ variant: 'outline' })}>
+                <Trash2 aria-hidden="true" /> ถังขยะ
+              </Link>
+              <CreateAnnouncementLink />
+            </>
           }
         />
+
+        <div role="status" className={trashMessage ? 'text-sm' : 'sr-only'}>{trashMessage}</div>
+        {trashError && <p role="alert" className="text-sm text-destructive">{trashError}</p>}
 
         {/* Content States: Loading, Error, Empty, and Populated List */}
         {isOverallLoading ? (
@@ -141,7 +169,7 @@ export default function DocumentsPage() {
             showCreateButton={true}
           />
         ) : (
-          <DocumentList documents={documents} />
+          <DocumentList documents={documents} onMoveToTrash={handleMoveToTrash} trashPending={trashPending} />
         )}
       </div>
     </AppShell>
