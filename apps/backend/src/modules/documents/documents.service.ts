@@ -366,16 +366,43 @@ export class DocumentsService {
     });
   }
 
-  async remove(id: string, userId: string) {
-    await this.findOne(id, userId);
+  listTrash(userId: string) {
+    return this.prisma.document.findMany({
+      where: { userId, status: 'TRASH', deletedAt: { not: null } },
+      orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, title: true, deletedAt: true },
+    });
+  }
 
-    await this.prisma.document.update({
-      where: { id },
+  async restore(id: string, userId: string) {
+    const document = await this.prisma.document.findFirst({
+      where: { id, userId, status: 'TRASH', deletedAt: { not: null } },
+      select: { statusBeforeTrash: true, editorRevision: true },
+    });
+    if (!document) throw new NotFoundException('ไม่พบเอกสารในถังขยะ');
+
+    const status = document.statusBeforeTrash ?? 'DRAFT';
+    const result = await this.prisma.document.updateMany({
+      where: { id, userId, status: 'TRASH', editorRevision: document.editorRevision },
+      data: { status, deletedAt: null, statusBeforeTrash: null },
+    });
+    if (result.count !== 1) throw new ConflictException('เอกสารมีการเปลี่ยนแปลง กรุณาโหลดรายการใหม่');
+
+    return { message: 'กู้คืนเอกสารเรียบร้อยแล้ว' };
+  }
+
+  async remove(id: string, userId: string) {
+    const document = await this.findOne(id, userId);
+    const result = await this.prisma.document.updateMany({
+      where: { id, userId, deletedAt: null, editorRevision: document.editorRevision },
       data: {
         status: 'TRASH',
+        statusBeforeTrash: document.status,
         deletedAt: new Date(),
+        editorRevision: { increment: 1 },
       },
     });
+    if (result.count !== 1) throw new ConflictException('เอกสารมีการเปลี่ยนแปลง กรุณาโหลดรายการใหม่');
 
     return { message: 'ย้ายเอกสารไปถังขยะเรียบร้อยแล้ว' };
   }

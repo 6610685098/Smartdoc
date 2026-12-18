@@ -4,12 +4,14 @@ import { DocumentCard } from './document-card';
 
 export interface DocumentListProps {
   documents: DocumentDto[];
+  onMoveToTrash: (id: string) => void;
+  trashPending: boolean;
 }
 
 /**
  * List container for rendering document cards.
  */
-export function DocumentList({ documents }: DocumentListProps) {
+export function DocumentList({ documents, onMoveToTrash, trashPending }: DocumentListProps) {
   return (
     <section aria-label="รายการเอกสารราชการ" className="w-full">
       <ul
@@ -19,7 +21,7 @@ export function DocumentList({ documents }: DocumentListProps) {
       >
         {documents.map((doc) => (
           <li key={doc.id}>
-            <DocumentCard document={doc} />
+            <DocumentCard document={doc} onMoveToTrash={onMoveToTrash} trashPending={trashPending} />
           </li>
         ))}
       </ul>

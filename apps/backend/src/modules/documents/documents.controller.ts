@@ -75,6 +75,21 @@ export class DocumentsController {
     return this.documentsService.findAll(user.id, query);
   }
 
+  @Get('trash')
+  @Header('Cache-Control', 'private, no-store')
+  listTrash(@CurrentUser() user: AuthUser) {
+    return this.documentsService.listTrash(user.id);
+  }
+
+  @Post(':id/restore')
+  @HttpCode(HttpStatus.OK)
+  restore(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
+    return this.documentsService.restore(id, user.id);
+  }
+
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   findOne(
