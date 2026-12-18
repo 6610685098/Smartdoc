@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/app-shell';
@@ -23,7 +24,7 @@ export default function TrashPage() {
   const [pendingAction, setPendingAction] = useState<{ id: string; action: 'restore' | 'delete' } | null>(null);
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
-  const [deleteTarget, setDeleteTarget] = useState<TrashedDocument | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Pick<TrashedDocument, 'id' | 'title'> | null>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -93,7 +94,8 @@ export default function TrashPage() {
                   {pendingAction?.id === id && pendingAction.action === 'restore' ? 'กำลังกู้คืน…' : 'กู้คืน'}
                 </Button>
                 <Button type="button" variant="destructive" disabled={pendingAction !== null} onClick={() => {
-                  setDeleteTarget({ id, title, deletedAt });
+                  // Render the document title before the dialog moves focus.
+                  flushSync(() => setDeleteTarget({ id, title }));
                   confirmation.current?.showModal();
                 }}>
                   {pendingAction?.id === id && pendingAction.action === 'delete' ? 'กำลังลบ…' : 'ลบถาวร'}
