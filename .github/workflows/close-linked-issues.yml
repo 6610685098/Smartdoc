@@ -1,0 +1,73 @@
+name: Close linked issues on develop
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [closed]
+
+permissions:
+  issues: write
+
+jobs:
+  close-issues:
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close issues named in the merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const { readFileSync } = require('node:fs');
+
+          const { pull_request: pullRequest } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const body = (pullRequest.body ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+          const issues = new Set();
+          let fence;
+          for (const line of body.split(/\r?\n/)) {
+            const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+            if (fence) {
+              if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) {
+                fence = undefined;
+              }
+              continue;
+            }
+            if (marker) {
+              fence = marker[1];
+              continue;
+            }
+            const reference = line.match(/^ {0,3}(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#([1-9]\d*)[ \t]*$/i);
+            if (reference) issues.add(reference[1]);
+          }
+
+          const headers = {
+            Authorization: 'Bearer ' + process.env.GH_TOKEN,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+          };
+
+          async function closeIssue(number) {
+            const url = process.env.GITHUB_API_URL + '/repos/' + process.env.GITHUB_REPOSITORY + '/issues/' + number;
+            const response = await fetch(url, { headers });
+            if (response.status === 404) return;
+            if (!response.ok) throw new Error('Could not read #' + number + ': HTTP ' + response.status);
+            const issue = await response.json();
+            if (issue.pull_request || issue.state !== 'open') return;
+
+            const result = await fetch(url, {
+              method: 'PATCH',
+              headers,
+              body: JSON.stringify({ state: 'closed', state_reason: 'completed' }),
+            });
+            if (!result.ok) throw new Error('Could not close #' + number + ': HTTP ' + result.status);
+          }
+
+          Promise.allSettled([...issues].map(closeIssue)).then((results) => {
+            for (const result of results) {
+              if (result.status === 'rejected') {
+                console.error(result.reason);
+                process.exitCode = 1;
+              }
+            }
+          });
+          NODE
