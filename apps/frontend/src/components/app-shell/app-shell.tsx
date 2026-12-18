@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { CreateAnnouncementLink } from '@/components/documents/create-announcement-link';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -29,14 +30,16 @@ export function AppShell({
   const { user, logout, isLoading } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigation = useRef<HTMLDialogElement>(null);
+  const isHome = active === 'home' && layout === 'default';
+  const hasMobileMenu = isHome || layout === 'editor';
 
   useEffect(() => {
-    if (layout !== 'editor') return;
+    if (!hasMobileMenu) return;
     const desktop = window.matchMedia('(min-width: 48rem)');
     const closeOnDesktop = () => { if (desktop.matches) navigation.current?.close(); };
     desktop.addEventListener('change', closeOnDesktop);
     return () => desktop.removeEventListener('change', closeOnDesktop);
-  }, [layout]);
+  }, [hasMobileMenu]);
 
   const handleLogout = async () => {
     try {
@@ -58,7 +61,7 @@ export function AppShell({
           <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
             <Image src="/ncsa-logo.png" alt="NCSA" width={302} height={180} className="h-10 w-auto shrink-0" />
             <div className="flex flex-col leading-none">
-              <span className="font-extrabold text-base tracking-tight text-[#26286f]">
+              <span className="font-bold text-base tracking-tight text-[#26286f]">
                 Smart<span className="text-[#db1f26]">doc</span>
               </span>
               <span className="text-[10px] text-muted-foreground font-medium mt-0.5">
@@ -77,10 +80,11 @@ export function AppShell({
           <nav className="flex flex-col gap-1" aria-label="แถบนำทาง">
             <Link
               href="/"
+              aria-current={active === 'home' ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
                 active === 'home'
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground font-bold shadow-2xs'
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
                   : 'text-foreground hover:bg-secondary hover:text-secondary-foreground'
               )}
             >
@@ -96,7 +100,7 @@ export function AppShell({
               className={cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
                 active === 'documents'
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground font-bold shadow-2xs'
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
                   : 'text-foreground hover:bg-secondary hover:text-secondary-foreground'
               )}
             >
@@ -118,14 +122,15 @@ export function AppShell({
   );
 
   return (
-    <div className={cn('flex w-full overflow-hidden bg-background', layout === 'editor' ? 'h-dvh' : 'h-screen')}>
-      <aside className={cn('w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar',
-        layout === 'editor' ? 'hidden md:flex' : 'flex')} aria-label="เมนูหลัก">
+    <div className={cn('flex w-full overflow-hidden bg-background', hasMobileMenu ? 'h-dvh' : 'h-screen',
+      isHome && [ncsaTheme, 'text-foreground'])}>
+      <aside className={cn(ncsaTheme, 'w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
+        hasMobileMenu ? 'hidden md:flex' : 'flex')} aria-label="เมนูหลัก">
         {sidebar}
       </aside>
-      {layout === 'editor' && (
+      {hasMobileMenu && (
         <dialog ref={navigation} aria-label="เมนูหลัก"
-          className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-64 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-foreground shadow-xl backdrop:bg-foreground/30">
+          className={cn(ncsaTheme, 'fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-64 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl backdrop:bg-foreground/30')}>
           <div className="flex h-full flex-col" onClick={(event) => {
             if (event.target instanceof Element && event.target.closest('a')) navigation.current?.close();
           }}>
@@ -155,9 +160,16 @@ export function AppShell({
             {editorControls}
           </header>
         ) : (
-          <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-xs z-10">
+          <header className={cn('z-10 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-xs',
+            isHome && 'gap-3 bg-card px-4 sm:px-6')}>
             {/* Breadcrumb or Title */}
-            <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {isHome && (
+                <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
+                  aria-label="เปิดเมนูหลัก" aria-haspopup="dialog" onClick={() => navigation.current?.showModal()}>
+                  <Menu className="size-4" aria-hidden="true" />
+                </Button>
+              )}
               {breadcrumb ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground font-medium">
                   {breadcrumb}
@@ -172,12 +184,12 @@ export function AppShell({
             </div>
 
             {/* User Account Bar & Logout */}
-            <div className="flex items-center gap-4 shrink-0">
+            <div className={cn('flex shrink-0 items-center gap-4', isHome && 'gap-3')}>
               {user && (
                 <div className="flex items-center gap-3">
                   <div className="hidden sm:flex flex-col text-right leading-tight">
                     <span className="text-sm font-bold text-foreground">{user.fullName}</span>
-                    <span className="text-xs text-muted-foreground font-mono">{user.email}</span>
+                    <span className={cn('text-xs text-muted-foreground', !isHome && 'font-mono')}>{user.email}</span>
                   </div>
                   <div
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-sm shadow-2xs"
@@ -195,10 +207,11 @@ export function AppShell({
                 onClick={handleLogout}
                 disabled={isLoggingOut || isLoading}
                 className="gap-1.5 border-border hover:bg-destructive-soft hover:text-destructive hover:border-destructive/30 transition-colors"
+                aria-label={isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}
                 title="ออกจากระบบ"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}</span>
+                <span className={isHome ? 'hidden sm:inline' : undefined}>{isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}</span>
               </Button>
             </div>
           </header>
@@ -208,7 +221,7 @@ export function AppShell({
         {/* Keep the DOCX editor's layers below the workspace header and its dropdowns. */}
         <main className={cn('min-h-0 min-w-0 flex-1', layout === 'editor'
           ? editorControls ? 'isolate overflow-hidden' : 'overflow-y-auto p-3 sm:p-4'
-          : 'overflow-y-auto p-6 lg:p-8')}>
+          : isHome ? 'overflow-y-auto px-4 pb-6 pt-5 sm:px-6 lg:px-8 lg:pt-8' : 'overflow-y-auto p-6 lg:p-8')}>
           <div className={layout === 'editor' ? 'h-full' : 'mx-auto max-w-6xl'}>{children}</div>
         </main>
       </div>
