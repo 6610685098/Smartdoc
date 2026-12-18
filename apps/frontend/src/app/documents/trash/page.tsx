@@ -53,6 +53,10 @@ export default function TrashPage() {
       setRestoreMessage('กู้คืนเอกสารเรียบร้อยแล้ว');
     } catch (error) {
       setRestoreError(error instanceof DocumentsApiError ? error.message : 'กู้คืนเอกสารไม่สำเร็จ กรุณาลองใหม่');
+      if (error instanceof DocumentsApiError && (error.statusCode === 404 || error.statusCode === 409)) {
+        setDocuments(null);
+        setLoadAttempt((current) => current + 1);
+      }
     } finally {
       setRestoringId(null);
     }
