@@ -1,10 +1,9 @@
-import React from 'react';
 import { Clock, FileText } from 'lucide-react';
 import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
-import { ExportDocumentButton } from '@/components/documents/export-document-button';
+import { ExportDocumentMenu } from '@/components/documents/export-document-button';
 
 export interface DocumentCardProps {
   document: DocumentDto;
@@ -41,7 +40,7 @@ export function DocumentCard({ document }: DocumentCardProps) {
 
   return (
     <div
-      className="group relative flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/40 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+      className="group relative flex items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/40 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-2 sm:items-center sm:p-5"
     >
       {/* Left: Icon and Document Info */}
       <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
@@ -90,15 +89,15 @@ export function DocumentCard({ document }: DocumentCardProps) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+      <div className="flex shrink-0 items-center gap-2">
         <Link href={`/documents/${encodeURIComponent(document.id)}`} aria-label={`เปิดเอกสาร ${title}`}
           className="px-2.5 py-1 text-sm font-medium text-primary after:absolute after:inset-0 after:rounded-2xl group-hover:underline">
           เปิดเอกสาร
         </Link>
-        {(['docx', 'pdf'] as const).map((format) => (
-          <ExportDocumentButton key={format} format={format} id={document.id} title={title}
+        <div className="relative z-10 shrink-0 focus-within:z-20">
+          <ExportDocumentMenu id={document.id} title={title} variant="ellipsis"
             getSource={() => ({ revision: document.editorRevision })} />
-        ))}
+        </div>
       </div>
     </div>
   );

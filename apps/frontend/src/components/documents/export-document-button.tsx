@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
-import { ChevronDown, Download, LoaderCircle } from 'lucide-react';
+import { ChevronDown, Download, Ellipsis, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DocumentsApiError, downloadDocument, type DocumentExportFormat, type DocumentExportSource } from '@/lib/documents-api';
 
@@ -39,23 +39,10 @@ function useDocumentExport({ id, title, getSource, onError }: DocumentExportProp
   return { download, error, exporting };
 }
 
-export function ExportDocumentButton({ format, ...props }: DocumentExportProps & { format: DocumentExportFormat }) {
+export function ExportDocumentMenu({ variant, ...props }: DocumentExportProps & { variant?: 'ellipsis' }) {
   const { download, error, exporting } = useDocumentExport(props);
-  const label = format.toUpperCase();
-
-  return (
-    <div className="relative z-10 shrink-0">
-      <Button type="button" variant="outline" size="sm" onClick={() => void download(format)} disabled={props.disabled || !!exporting}>
-        <Download aria-hidden="true" />
-        {exporting ? `กำลังส่งออก ${label}…` : `ส่งออก ${label}`}
-      </Button>
-      {error && <p role="alert" className="mt-1 max-w-52 text-xs text-destructive">{error}</p>}
-    </div>
-  );
-}
-
-export function ExportDocumentMenu(props: DocumentExportProps) {
-  const { download, error, exporting } = useDocumentExport(props);
+  const compact = variant === 'ellipsis';
+  const TriggerIcon = compact ? Ellipsis : Download;
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const optionsId = useId();
@@ -74,21 +61,23 @@ export function ExportDocumentMenu(props: DocumentExportProps) {
           close();
         }
       }}>
-      <Button ref={trigger} type="button" size="sm" variant="outline" disabled={props.disabled}
+      <Button ref={trigger} type="button" size={compact ? 'icon' : 'sm'} variant={compact ? 'ghost' : 'outline'} disabled={props.disabled}
         className="aria-disabled:cursor-wait"
         aria-disabled={!!exporting} aria-expanded={open} aria-controls={optionsId}
         aria-label="ส่งออกเอกสาร" onClick={() => { if (!exporting) setOpen((current) => !current); }}>
         {exporting
           ? <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
-          : <Download className="size-4" aria-hidden="true" />}
-        <span>ส่งออก</span>
-        <ChevronDown className="hidden size-3.5 sm:block" aria-hidden="true" />
+          : <TriggerIcon className="size-4" aria-hidden="true" />}
+        {!compact && <>
+          <span>ส่งออก</span>
+          <ChevronDown className="hidden size-3.5 sm:block" aria-hidden="true" />
+        </>}
       </Button>
       <div id={optionsId} hidden={!open} className="absolute right-0 top-full z-10 mt-2 w-36 rounded-lg border bg-card p-1 shadow-lg">
         {(['docx', 'pdf'] as const).map((format) => (
           <Button key={format} type="button" variant="ghost" size="sm" className="w-full justify-start"
             disabled={props.disabled || !!exporting} onClick={() => { close(); void download(format); }}>
-            {format.toUpperCase()}
+            {compact && 'ส่งออก '}{format.toUpperCase()}
           </Button>
         ))}
       </div>
