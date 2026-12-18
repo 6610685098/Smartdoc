@@ -25,13 +25,15 @@ jobs:
           from html.parser import HTMLParser
           from urllib.error import HTTPError
           from urllib.request import Request, urlopen
+          from uuid import uuid4
 
-          closing_line = re.compile(r" {0,3}(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#([1-9][0-9]*)[ \t]*", re.I)
+          directive = r"(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#([1-9][0-9]*)"
+          closing_line = re.compile(rf"^ {{0,3}}{directive}(?=[ \t]*\r?$)", re.I | re.M)
           void_tags = set("area base br col embed hr img input link meta param source track wbr".split())
 
           def closing_numbers(text):
               for line in text.splitlines():
-                  match = closing_line.fullmatch(line)
+                  match = rendered_closing_line.fullmatch(line)
                   if match:
                       yield match[1]
 
@@ -75,17 +77,19 @@ jobs:
 
           with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
               body = json.load(event)["pull_request"]["body"] or ""
-          candidates = set(closing_numbers(body))
-          if not candidates:
+          marker = " smartdoc" + uuid4().hex
+          marked_body, candidate_count = closing_line.subn(lambda match: match[0] + marker, body)
+          if not candidate_count:
               raise SystemExit(0)
 
-          # Use GitHub's Markdown renderer to distinguish prose from examples.
+          # Preserve the identity of each directive through Markdown rendering.
+          rendered_closing_line = re.compile(rf"{directive}{marker}", re.I)
           paragraphs = ClosingParagraphs()
-          paragraphs.feed(github_request("/markdown", "POST", {"text": body, "mode": "gfm"}).decode())
+          paragraphs.feed(github_request("/markdown", "POST", {"text": marked_body, "mode": "gfm"}).decode())
           paragraphs.close()
 
           failed = False
-          for number in sorted(candidates & paragraphs.numbers):
+          for number in sorted(paragraphs.numbers):
               path = "/repos/" + os.environ["GITHUB_REPOSITORY"] + "/issues/" + number
               try:
                   issue = json.loads(github_request(path))
