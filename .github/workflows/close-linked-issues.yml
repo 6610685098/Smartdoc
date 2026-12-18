@@ -6,6 +6,7 @@ on:
     types: [closed]
 
 permissions:
+  contents: read
   issues: write
 
 jobs:
@@ -17,66 +18,88 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node <<'NODE'
-          const { readFileSync } = require('node:fs');
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from html.parser import HTMLParser
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
 
-          const { pull_request: pullRequest } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-          const body = (pullRequest.body ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
-          const issues = new Set();
-          let fence;
-          let inPreformattedBlock = false;
-          for (const line of body.split(/\r?\n/)) {
-            if (inPreformattedBlock) {
-              if (/<\/pre\s*>/i.test(line)) inPreformattedBlock = false;
-              continue;
-            }
-            const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-            if (fence) {
-              if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) {
-                fence = undefined;
-              }
-              continue;
-            }
-            if (marker) {
-              fence = marker[1];
-              continue;
-            }
-            if (/^ {0,3}<pre(?=[\t >]|$)/i.test(line)) {
-              inPreformattedBlock = !/<\/pre\s*>/i.test(line);
-              continue;
-            }
-            const reference = line.match(/^ {0,3}(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#([1-9]\d*)[ \t]*$/i);
-            if (reference) issues.add(reference[1]);
-          }
+          closing_line = re.compile(r" {0,3}(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#([1-9][0-9]*)[ \t]*", re.I)
+          void_tags = set("area base br col embed hr img input link meta param source track wbr".split())
 
-          const headers = {
-            Authorization: 'Bearer ' + process.env.GH_TOKEN,
-            Accept: 'application/vnd.github+json',
-            'Content-Type': 'application/json',
-          };
+          def closing_numbers(text):
+              for line in text.splitlines():
+                  match = closing_line.fullmatch(line)
+                  if match:
+                      yield match[1]
 
-          async function closeIssue(number) {
-            const url = process.env.GITHUB_API_URL + '/repos/' + process.env.GITHUB_REPOSITORY + '/issues/' + number;
-            const response = await fetch(url, { headers });
-            if (response.status === 404) return;
-            if (!response.ok) throw new Error('Could not read #' + number + ': HTTP ' + response.status);
-            const issue = await response.json();
-            if (issue.pull_request || issue.state !== 'open') return;
+          class ClosingParagraphs(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.tags = []
+                  self.paragraph = []
+                  self.numbers = set()
 
-            const result = await fetch(url, {
-              method: 'PATCH',
-              headers,
-              body: JSON.stringify({ state: 'closed', state_reason: 'completed' }),
-            });
-            if (!result.ok) throw new Error('Could not close #' + number + ': HTTP ' + result.status);
-          }
+              def handle_starttag(self, tag, attrs):
+                  if self.tags == ["p"]:
+                      self.paragraph.append("\n" if tag == "br" else "\0")
+                  if tag not in void_tags:
+                      self.tags.append(tag)
 
-          Promise.allSettled([...issues].map(closeIssue)).then((results) => {
-            for (const result of results) {
-              if (result.status === 'rejected') {
-                console.error(result.reason);
-                process.exitCode = 1;
-              }
-            }
-          });
-          NODE
+              def handle_endtag(self, tag):
+                  if self.tags == ["p"] and tag == "p":
+                      self.numbers.update(closing_numbers("".join(self.paragraph)))
+                      self.paragraph.clear()
+                  if self.tags and self.tags[-1] == tag:
+                      self.tags.pop()
+
+              def handle_data(self, data):
+                  if self.tags == ["p"]:
+                      self.paragraph.append(data)
+
+          def github_request(path, method="GET", data=None):
+              request = Request(
+                  os.environ["GITHUB_API_URL"] + path,
+                  method=method,
+                  data=None if data is None else json.dumps(data).encode(),
+                  headers={
+                      "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                  },
+              )
+              with urlopen(request, timeout=30) as response:
+                  return response.read()
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              body = json.load(event)["pull_request"]["body"] or ""
+          candidates = set(closing_numbers(body))
+          if not candidates:
+              raise SystemExit(0)
+
+          # Use GitHub's Markdown renderer to distinguish prose from examples.
+          paragraphs = ClosingParagraphs()
+          paragraphs.feed(github_request("/markdown", "POST", {"text": body, "mode": "gfm"}).decode())
+          paragraphs.close()
+
+          failed = False
+          for number in sorted(candidates & paragraphs.numbers):
+              path = "/repos/" + os.environ["GITHUB_REPOSITORY"] + "/issues/" + number
+              try:
+                  issue = json.loads(github_request(path))
+              except HTTPError as error:
+                  if error.code != 404:
+                      print(f"Could not read #{number}: HTTP {error.code}")
+                      failed = True
+                  continue
+              if "pull_request" in issue or issue["state"] != "open":
+                  continue
+              try:
+                  github_request(path, "PATCH", {"state": "closed", "state_reason": "completed"})
+              except HTTPError as error:
+                  print(f"Could not close #{number}: HTTP {error.code}")
+                  failed = True
+          raise SystemExit(int(failed))
+          PY
