@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, Home, FileText, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
@@ -55,12 +56,10 @@ export function AppShell({
         {/* Brand Header */}
         <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border px-5">
           <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent text-white font-bold text-sm shadow-xs">
-              N
-            </div>
+            <Image src="/ncsa-logo.png" alt="NCSA" width={302} height={180} className="h-10 w-auto shrink-0" />
             <div className="flex flex-col leading-none">
-              <span className="font-extrabold text-base tracking-tight text-primary">
-                NCSA <span className="text-accent font-bold">Smartdoc</span>
+              <span className="font-extrabold text-base tracking-tight text-[#26286f]">
+                Smart<span className="text-[#db1f26]">doc</span>
               </span>
               <span className="text-[10px] text-muted-foreground font-medium mt-0.5">
                 ระบบสารบรรณอัจฉริยะ
