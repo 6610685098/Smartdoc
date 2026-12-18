@@ -597,6 +597,51 @@ describe('Document ownership over HTTP', () => {
     expect((await owner.get(`${documentsPath}/trash`).expect(200)).body).toEqual([]);
   });
 
+  it('permanently deletes only the owner’s trashed document and cascades to related data', async () => {
+    if (!prisma || !app) throw new Error('Expected the test application and database to be initialized');
+    const { client: owner, id: userId } = await signIn();
+    const { client: other } = await signIn();
+    const id = await createDocument(owner, 'Permanent deletion');
+    const detail = `${documentsPath}/${id}`;
+    const route = `${detail}/permanent`;
+
+    await owner.delete(route).expect(404);
+    await owner.delete(detail).expect(200);
+    await owner.post(`${detail}/restore`).expect(200);
+    await owner.delete(route).expect(404);
+    await owner.get(detail).expect(200);
+    await owner.delete(detail).expect(200);
+    await request(app.getHttpServer()).delete(route).expect(401);
+    await other.delete(route).expect(404);
+
+    const version = await prisma.documentVersion.create({
+      data: { documentId: id, versionNumber: 1, contentSnapshot: [], variablesSnapshot: {}, createdById: userId },
+    });
+    const link = await prisma.documentShareLink.create({
+      data: { documentId: id, token: randomUUID(), createdById: userId },
+    });
+    const conversation = await prisma.aiConversation.create({ data: { documentId: id, userId } });
+    const message = await prisma.aiMessage.create({
+      data: { conversationId: conversation.id, role: 'USER', content: 'Review this document' },
+    });
+    const suggestion = await prisma.documentSuggestion.create({
+      data: { documentId: id, messageId: message.id, blockId: randomUUID(), originalText: 'old', suggestedText: 'new' },
+    });
+
+    await owner.delete(route).expect(204);
+    expect((await owner.get(`${documentsPath}/trash`).expect(200)).body).toEqual([]);
+    await owner.post(`${detail}/restore`).expect(404);
+    await owner.delete(route).expect(404);
+    expect(await Promise.all([
+      prisma.document.findUnique({ where: { id } }),
+      prisma.documentVersion.findUnique({ where: { id: version.id } }),
+      prisma.documentShareLink.findUnique({ where: { id: link.id } }),
+      prisma.aiConversation.findUnique({ where: { id: conversation.id } }),
+      prisma.aiMessage.findUnique({ where: { id: message.id } }),
+      prisma.documentSuggestion.findUnique({ where: { id: suggestion.id } }),
+    ])).toEqual([null, null, null, null, null, null]);
+  });
+
   it('rejects saving a draft that was open in the DOCX editor when it moved to Trash', async () => {
     const { client } = await signIn();
     const id = await createDocument(client, 'Open draft');

@@ -155,4 +155,13 @@ export class DocumentsController {
   ) {
     return this.documentsService.remove(id, user.id);
   }
+
+  @Delete(':id/permanent')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deletePermanently(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ) {
+    return this.documentsService.deletePermanently(id, user.id);
+  }
 }

@@ -391,6 +391,13 @@ export class DocumentsService {
     return { message: 'กู้คืนเอกสารเรียบร้อยแล้ว' };
   }
 
+  async deletePermanently(id: string, userId: string): Promise<void> {
+    const { count } = await this.prisma.document.deleteMany({
+      where: { id, userId, status: 'TRASH', deletedAt: { not: null } },
+    });
+    if (count !== 1) throw new NotFoundException('ไม่พบเอกสารในถังขยะ');
+  }
+
   async remove(id: string, userId: string) {
     const document = await this.findOne(id, userId);
     const result = await this.prisma.document.updateMany({
