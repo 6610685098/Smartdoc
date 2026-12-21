@@ -96,7 +96,7 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
 
   return (
     <Card className="max-w-2xl p-6 sm:p-8">
-      <h2 className="text-xl font-bold text-foreground">{template.title}</h2>
+      <h2 className="text-xl font-bold text-primary">{template.title}</h2>
       <form noValidate onSubmit={submit} className="mt-6 space-y-5">
         {textField('agency', true)}
         {textField('subject', true)}
