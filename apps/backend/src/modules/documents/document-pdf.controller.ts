@@ -45,18 +45,23 @@ async function loadPdfFonts(
 ) {
   const sources = await Promise.all(
     sarabunFontFiles.map(async ({ path, ...face }) => {
-      const font = createFontSource(
-        new Uint8Array(await readFile(new URL(path, fontDirectory))),
-        face,
-      );
-      if ('failure' in font)
-        throw new Error(
-          `Unable to load PDF font ${path}: ${font.failure.reason}`,
-        );
-      return font.source;
+      const bytes = new Uint8Array(await readFile(new URL(path, fontDirectory)));
+      const faces = [face];
+      // The Word template uses the unspaced name, which strict PDF export must match directly.
+      if (face.family === 'TH Sarabun PSK')
+        faces.push({ ...face, family: 'TH SarabunPSK' });
+
+      return faces.map((registeredFace) => {
+        const font = createFontSource(bytes, registeredFace);
+        if ('failure' in font)
+          throw new Error(
+            `Unable to load PDF font ${path}: ${font.failure.reason}`,
+          );
+        return font.source;
+      });
     }),
   );
-  return { sources, substitutions: sarabunFontSubstitutions };
+  return { sources: sources.flat(), substitutions: sarabunFontSubstitutions };
 }
 
 @Controller('documents/:id/export/pdf')
