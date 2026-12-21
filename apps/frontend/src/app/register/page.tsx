@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { AuthApiError } from '@/lib/auth-api';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { authInputClass, authPasswordToggleClass } from '@/components/auth/auth-field-styles';
 import { Button } from '@/components/ui/button';
 import { ncsaTheme } from '@/styles/ncsa/theme';
 
@@ -177,11 +178,8 @@ export default function RegisterPage() {
                 if (fieldErrors.fullName) setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
               }}
               placeholder="เช่น นายสมชาย ใจดี หรือ ดร.สมศรี รักชาติ"
-              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-3.5 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
-                fieldErrors.fullName
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
-                  : 'border-input focus:border-ring focus:ring-ring/20'
-              }`}
+              className={`${authInputClass} pr-3.5`}
+              aria-invalid={Boolean(fieldErrors.fullName)}
               disabled={isSubmitting}
             />
           </div>
@@ -228,11 +226,8 @@ export default function RegisterPage() {
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
               placeholder="you@example.com"
-              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-3.5 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
-                fieldErrors.email
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
-                  : 'border-input focus:border-ring focus:ring-ring/20'
-              }`}
+              className={`${authInputClass} pr-3.5`}
+              aria-invalid={Boolean(fieldErrors.email)}
               disabled={isSubmitting}
             />
           </div>
@@ -279,17 +274,14 @@ export default function RegisterPage() {
                 if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="ความยาวอย่างน้อย 6 ตัวอักษร"
-              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-10 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
-                fieldErrors.password
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
-                  : 'border-input focus:border-ring focus:ring-ring/20'
-              }`}
+              className={`${authInputClass} pr-10`}
+              aria-invalid={Boolean(fieldErrors.password)}
               disabled={isSubmitting}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+              className={authPasswordToggleClass}
               aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             >
               {showPassword ? (
@@ -368,17 +360,14 @@ export default function RegisterPage() {
                 if (fieldErrors.confirmPassword) setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
               }}
               placeholder="พิมพ์รหัสผ่านอีกครั้ง"
-              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-10 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
-                fieldErrors.confirmPassword
-                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
-                  : 'border-input focus:border-ring focus:ring-ring/20'
-              }`}
+              className={`${authInputClass} pr-10`}
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
               disabled={isSubmitting}
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
+              className={authPasswordToggleClass}
               aria-label={showConfirmPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             >
               {showConfirmPassword ? (
