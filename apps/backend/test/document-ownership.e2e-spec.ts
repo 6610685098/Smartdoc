@@ -173,6 +173,9 @@ describe('Document ownership over HTTP', () => {
       mockGemini.mockResolvedValueOnce(providerReply('ก'.repeat(35_000)));
       await owner.client.post(route).send(input).expect(503);
 
+      mockGemini.mockResolvedValueOnce(providerReply(`ก${'\n'.repeat(42_000)}ข`));
+      await owner.client.post(route).send(input).expect(503);
+
       const timer = new AbortController();
       const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timer.signal);
       try {
@@ -182,7 +185,7 @@ describe('Document ownership over HTTP', () => {
         });
         const timedOut = await owner.client.post(route).send(input).expect(503);
         expect(timeout).toHaveBeenCalledWith(30_000);
-        expect(mockGemini.mock.calls[5]?.[1]?.signal).toBe(timer.signal);
+        expect(mockGemini.mock.calls.at(-1)?.[1]?.signal).toBe(timer.signal);
         expect(timedOut.body.message).toBe('AI ใช้เวลาตอบนานเกินไป กรุณาลองใหม่อีกครั้ง');
       } finally {
         timeout.mockRestore();
@@ -197,7 +200,7 @@ describe('Document ownership over HTTP', () => {
       const { body: document } = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
       expect(document.variables.values).toEqual({ ...input, body: confirmed });
       expect(JSON.stringify(document.content)).toContain(confirmed);
-      expect(mockGemini).toHaveBeenCalledTimes(6);
+      expect(mockGemini).toHaveBeenCalledTimes(7);
     } finally {
       mockGemini.mockRestore();
       vi.stubEnv('GEMINI_PILOT_ENABLED', 'false');

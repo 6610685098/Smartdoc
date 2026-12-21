@@ -27,13 +27,15 @@ import { QueryDocumentDto } from './dto/query-document.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { SaveWorkingDocxDto } from './dto/save-working-docx.dto.js';
-import { MAX_WORKING_DOCX_BYTES, WORKING_DOCX_TYPE } from './working-docx.js';
+import { announcementParagraphBreak, MAX_WORKING_DOCX_BYTES, WORKING_DOCX_TYPE } from './working-docx.js';
 
 import { CreateAnnouncementDto, DraftAnnouncementDto, docxBodyText } from './dto/create-announcement.dto.js';
 import { GeminiService } from '../ai/gemini.service.js';
 
 // Leave room for the other form fields within Express's 100 KiB JSON limit.
 const maxDraftJsonBytes = 90 * 1024;
+// shortcut: cap generated paragraphs for the current template; recheck the XML bound if the template changes.
+const maxDraftParagraphs = 10_000;
 
 const announcementInstruction = [
   'ร่างเฉพาะเนื้อหาประกาศภาษาไทย ใช้ภาษาราชการที่ชัดเจน และส่งคืนเฉพาะข้อความร่างแบบข้อความล้วน',
@@ -63,7 +65,9 @@ export class DocumentsController {
     const draft = await this.gemini.generateText(
       announcementInstruction,
       JSON.stringify({ agency, subject, body }),
-      (text) => docxBodyText.test(text) && Buffer.byteLength(JSON.stringify(text)) <= maxDraftJsonBytes,
+      (text) => docxBodyText.test(text)
+        && Buffer.byteLength(JSON.stringify(text)) <= maxDraftJsonBytes
+        && text.split(announcementParagraphBreak, maxDraftParagraphs + 1).length <= maxDraftParagraphs,
     );
     return { draft };
   }
