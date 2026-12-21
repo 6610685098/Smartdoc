@@ -1,37 +1,30 @@
-@font-face {
-  font-family: 'Editor Sarabun Thai';
-  src: url('/fonts/sarabun-ui/thai-400.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  unicode-range: U+0E01-0E5B;
-}
-
-@font-face {
-  font-family: 'Editor Sarabun Thai';
-  src: url('/fonts/sarabun-ui/thai-600.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  unicode-range: U+0E01-0E5B;
-}
-
-@font-face {
-  font-family: 'Editor Sarabun Thai';
-  src: url('/fonts/sarabun-ui/thai-700.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  unicode-range: U+0E01-0E5B;
-}
-
-.headerText {
-  font-family: 'Editor Sarabun Thai', var(--font-geist-sans), system-ui, sans-serif;
-}
-
-.surface:global(.docx-editor) {
+.surface:global(.docx-editor),
+.menuHost:global(.docx-editor) {
+  --doc-font-ui: var(--font-ncsa), system-ui, sans-serif;
   --doc-bg: var(--color-muted);
-  --doc-font-ui: var(--font-sans);
+  --doc-bg-subtle: var(--color-muted);
+  --doc-bg-hover: var(--color-secondary);
+  --doc-bg-input: var(--color-background);
+  --doc-surface: var(--color-card);
+  --doc-primary: var(--color-primary);
+  --doc-primary-hover: var(--color-primary-hover);
+  --doc-primary-light: var(--color-secondary);
+  --doc-accent: var(--color-accent);
+  --doc-accent-bg: var(--color-accent-soft);
+  --doc-toggle-active-bg: var(--color-primary);
+  --doc-text: var(--color-foreground);
+  --doc-text-muted: var(--color-muted-foreground);
+  --doc-border: var(--color-border);
+  --doc-border-light: var(--color-border);
+  --doc-border-input: var(--color-input);
+  --doc-error: var(--color-destructive);
+  --doc-error-bg: var(--color-destructive-soft);
+  --doc-focus-ring: var(--color-ring);
+}
+
+/* Keep inherited renderer text on its existing fallback. Editor chrome uses --doc-font-ui. */
+.surface {
+  font-family: var(--font-sans);
 }
 
 /* Keep the packaged toolbar and ruler in normal flow. The title and menu live in AppShell. */
@@ -59,5 +52,5 @@
 
 .surface:global(.docx-editor) :global(.docx-toolbar),
 .menuHost :global(.docx-menubar) {
-  font-family: 'Editor Sarabun Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  font-family: var(--doc-font-ui);
 }

@@ -130,7 +130,7 @@ export function AppShell({
 
   return (
     <div className={cn('flex w-full overflow-hidden bg-background', hasMobileMenu ? 'h-dvh' : 'h-screen',
-      layout === 'default' && [ncsaTheme, 'text-foreground'])}>
+      ncsaTheme, 'text-foreground')}>
       <aside className={cn(ncsaTheme, 'w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
         hasMobileMenu ? 'hidden md:flex' : 'flex')} aria-label="เมนูหลัก">
         {sidebar}
