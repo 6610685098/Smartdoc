@@ -61,8 +61,8 @@ export function ExportDocumentMenu({ variant, ...props }: DocumentExportProps & 
           close();
         }
       }}>
-      <Button ref={trigger} type="button" size={compact ? 'icon' : 'sm'} variant={compact ? 'ghost' : 'outline'} disabled={props.disabled}
-        className="aria-disabled:cursor-wait"
+      <Button ref={trigger} type="button" size={compact ? 'icon' : 'sm'} variant="outline" disabled={props.disabled}
+        className={compact ? 'size-8 aria-disabled:cursor-wait' : 'aria-disabled:cursor-wait'}
         aria-disabled={!!exporting} aria-expanded={open} aria-controls={optionsId}
         aria-label="ส่งออกเอกสาร" onClick={() => { if (!exporting) setOpen((current) => !current); }}>
         {exporting

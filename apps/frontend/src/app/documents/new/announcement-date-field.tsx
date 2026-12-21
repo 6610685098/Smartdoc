@@ -50,14 +50,14 @@ export function AnnouncementDateField({ label, disabled, error, onChange }: {
       <legend className="text-sm font-semibold">{label}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <label className="flex items-center gap-2">
-          <input type="radio" name="datePrecision" checked={mode === 'calendar'} onChange={() => {
+          <input className="accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" type="radio" name="datePrecision" checked={mode === 'calendar'} onChange={() => {
             setMode('calendar');
             onChange();
           }} />
           วันที่เต็ม
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name="datePrecision" checked={mode === 'month'} onChange={() => {
+          <input className="accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" type="radio" name="datePrecision" checked={mode === 'month'} onChange={() => {
             setMode('month');
             onChange();
           }} />

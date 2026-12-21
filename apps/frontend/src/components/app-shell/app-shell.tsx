@@ -130,14 +130,14 @@ export function AppShell({
 
   return (
     <div className={cn('flex w-full overflow-hidden bg-background', hasMobileMenu ? 'h-dvh' : 'h-screen',
-      isHome && [ncsaTheme, 'text-foreground'])}>
-      <aside className={cn(ncsaTheme, 'w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
+      ncsaTheme, 'text-foreground')}>
+      <aside className={cn('w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
         hasMobileMenu ? 'hidden md:flex' : 'flex')} aria-label="เมนูหลัก">
         {sidebar}
       </aside>
       {hasMobileMenu && (
         <dialog ref={navigation} aria-label="เมนูหลัก"
-          className={cn(ncsaTheme, 'fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-64 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl backdrop:bg-foreground/30')}>
+          className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-64 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl backdrop:bg-foreground/30">
           <div className="flex h-full flex-col" onClick={(event) => {
             if (event.target instanceof Element && event.target.closest('a')) navigation.current?.close();
           }}>
@@ -188,7 +188,7 @@ export function AppShell({
                 <div className="flex items-center gap-3">
                   <div className="hidden sm:flex flex-col text-right leading-tight">
                     <span className="text-sm font-bold text-foreground">{user.fullName}</span>
-                    <span className={cn('text-xs text-muted-foreground', !isHome && 'font-mono')}>{user.email}</span>
+                    <span className="text-xs text-muted-foreground">{user.email}</span>
                   </div>
                   <div
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-sm shadow-2xs"
