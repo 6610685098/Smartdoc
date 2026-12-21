@@ -218,22 +218,16 @@ export async function saveWorkingDocx(id: string, revision: number, title: strin
   return data.editorRevision;
 }
 
-export type DocumentExportSource = { docx: ArrayBuffer } | { revision: number };
+export type DocumentExportSource = { docx: ArrayBuffer } | { saved: true };
 export type DocumentExportFormat = 'docx' | 'pdf';
 
 export async function downloadDocument(id: string, title: string, format: DocumentExportFormat, source: DocumentExportSource): Promise<void> {
+  const latest = 'saved' in source ? await getDocument(id) : { docx: source.docx, title };
   if (format === 'docx') {
-    let bytes: ArrayBuffer;
-    if ('docx' in source) {
-      bytes = source.docx;
-    } else {
-      const latest = await getDocument(id);
-      bytes = await getWorkingDocx(id, latest.editorRevision);
-      title = latest.title;
-    }
+    const bytes = 'docx' in latest ? latest.docx : await getWorkingDocx(id, latest.editorRevision);
     downloadBlob(new Blob([bytes], {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    }), title, format);
+    }), latest.title, format);
     return;
   }
 
@@ -241,12 +235,12 @@ export async function downloadDocument(id: string, title: string, format: Docume
   const fallback = 'ส่งออก PDF ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
   let response: Response;
 
-  if ('docx' in source) {
+  if ('docx' in latest) {
     const form = new FormData();
-    form.set('docx', new Blob([source.docx]), 'document.docx');
+    form.set('docx', new Blob([latest.docx]), 'document.docx');
     response = await fetch(url, { method: 'POST', credentials: 'include', body: form });
   } else {
-    response = await fetch(`${url}?revision=${source.revision}`, { credentials: 'include', cache: 'no-store' });
+    response = await fetch(`${url}?revision=${latest.editorRevision}`, { credentials: 'include', cache: 'no-store' });
   }
 
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
@@ -254,7 +248,7 @@ export async function downloadDocument(id: string, title: string, format: Docume
     throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
   }
 
-  downloadBlob(await response.blob(), title, format);
+  downloadBlob(await response.blob(), latest.title, format);
 }
 
 function downloadBlob(blob: Blob, title: string, format: DocumentExportFormat) {

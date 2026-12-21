@@ -110,7 +110,7 @@ export function DocumentCard({ document, selected, onSelect, onMoveToTrash, tras
 
       <div className="relative z-10 flex flex-wrap items-center gap-2 shrink-0 focus-within:z-20">
         <ExportDocumentMenu id={document.id} title={title} variant="ellipsis"
-          getSource={() => ({ revision: document.editorRevision })} />
+          getSource={() => ({ saved: true })} />
         {onMoveToTrash && (
           <details className="relative z-10">
             <summary className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md border hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={`การจัดการเอกสาร ${title}`}>
