@@ -7,6 +7,7 @@ import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { ErrorState } from '@/components/documents/error-state';
 import { useAuth } from '@/hooks/use-auth';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 import { DocumentsApiError, getDocument, getWorkingDocx } from '@/lib/documents-api';
 
 export default function DocumentPage() {
@@ -19,7 +20,7 @@ export default function DocumentPage() {
   }, [isLoading, router, user]);
 
   if (isLoading || !user) {
-    return <p className="p-6 text-sm text-muted-foreground" role="status">กำลังตรวจสอบสิทธิ์การใช้งาน...</p>;
+    return <p className={`${ncsaTheme} bg-background p-6 text-sm text-muted-foreground`} role="status">กำลังตรวจสอบสิทธิ์การใช้งาน...</p>;
   }
 
   return <DocumentEditor key={`${user.id}:${id}`} id={id} />;
