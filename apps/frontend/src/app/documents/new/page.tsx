@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 import { createBlankDocument, DocumentsApiError, getAnnouncementTemplate } from '@/lib/documents-api';
 
 export default function NewDocumentPage() {
@@ -58,7 +59,7 @@ export default function NewDocumentPage() {
 
   if (isLoading || !isAuthenticated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background" role="status">
+      <div className={`flex min-h-screen items-center justify-center bg-background ${ncsaTheme}`} role="status">
         <p className="text-sm text-muted-foreground">กำลังตรวจสอบสิทธิ์การใช้งาน...</p>
       </div>
     );
