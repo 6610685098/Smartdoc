@@ -12,7 +12,7 @@ const docxText = /^[^\u0000-\u001F\u0085\u2028\u2029\uD800-\uDFFF\uFFFD-\uFFFF]*
 
 // Allow CR, LF and tabs so pasted multiline text can be represented in Word.
 // eslint-disable-next-line no-control-regex -- Unsupported XML characters are intentionally rejected.
-const docxBodyText = /^[^\u0000-\u0008\u000B\u000C\u000E-\u001F\u0085\u2028\u2029\uD800-\uDFFF\uFFFD-\uFFFF]*$/u;
+export const docxBodyText = /^[^\u0000-\u0008\u000B\u000C\u000E-\u001F\u0085\u2028\u2029\uD800-\uDFFF\uFFFD-\uFFFF]*$/u;
 
 class AnnouncementDateDto implements AnnouncementDateValue {
   @IsInt()
@@ -43,7 +43,7 @@ class AnnouncementDateDto implements AnnouncementDateValue {
   day!: number | null;
 }
 
-export class CreateAnnouncementDto implements CreateAnnouncementRequest {
+export class DraftAnnouncementDto implements Pick<CreateAnnouncementRequest, 'agency' | 'subject' | 'body'> {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'กรุณากรอกหน่วยงานผู้ออกประกาศ' })
   @IsNotEmpty({ message: 'กรุณากรอกหน่วยงานผู้ออกประกาศ' })
@@ -62,7 +62,9 @@ export class CreateAnnouncementDto implements CreateAnnouncementRequest {
   @IsString({ message: 'กรุณากรอกข้อความเป็นตัวอักษร' })
   @Matches(docxBodyText, { message: 'ข้อความมีอักขระที่ไม่รองรับ' })
   body?: string;
+}
 
+export class CreateAnnouncementDto extends DraftAnnouncementDto implements CreateAnnouncementRequest {
   @ValidateIf((_object, value) => value !== undefined)
   @IsObject()
   @ValidateNested()

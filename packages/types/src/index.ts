@@ -167,7 +167,10 @@ export interface CreateAnnouncementRequest {
   position?: string;
 }
 
+export type DraftAnnouncementRequest = Pick<CreateAnnouncementRequest, 'agency' | 'subject' | 'body'>;
+
 export interface AnnouncementTemplateDto extends TemplateSummaryDto {
+  draftingAvailable?: boolean;
   documentType: Pick<DocumentTypeDto, 'code' | 'nameTh'>;
   variableDefinitions: VariableDefinition[];
 }
