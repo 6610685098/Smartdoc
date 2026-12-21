@@ -130,7 +130,7 @@ export function AppShell({
 
   return (
     <div className={cn('flex w-full overflow-hidden bg-background', hasMobileMenu ? 'h-dvh' : 'h-screen',
-      isHome && [ncsaTheme, 'text-foreground'])}>
+      layout === 'default' && [ncsaTheme, 'text-foreground'])}>
       <aside className={cn(ncsaTheme, 'w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
         hasMobileMenu ? 'hidden md:flex' : 'flex')} aria-label="เมนูหลัก">
         {sidebar}
@@ -188,7 +188,7 @@ export function AppShell({
                 <div className="flex items-center gap-3">
                   <div className="hidden sm:flex flex-col text-right leading-tight">
                     <span className="text-sm font-bold text-foreground">{user.fullName}</span>
-                    <span className={cn('text-xs text-muted-foreground', !isHome && 'font-mono')}>{user.email}</span>
+                    <span className="text-xs text-muted-foreground">{user.email}</span>
                   </div>
                   <div
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-sm shadow-2xs"

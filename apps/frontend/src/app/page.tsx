@@ -7,6 +7,7 @@ import { Home } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { HeroBanner, RecentAnnouncements } from '@/components/home';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 
 export default function HomePage() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function HomePage() {
 
   if (isLoading || !isAuthenticated || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className={`flex min-h-screen items-center justify-center bg-background ${ncsaTheme}`}>
         <div className="flex flex-col items-center gap-3">
           <div className="h-9 w-9 animate-spin rounded-full border-3 border-primary border-t-transparent" />
           <p className="text-sm font-medium text-muted-foreground">
