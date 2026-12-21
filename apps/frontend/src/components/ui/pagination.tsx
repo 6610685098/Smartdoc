@@ -19,7 +19,7 @@ export function PaginationItem(props: ComponentProps<'li'>) {
 type PaginationLinkProps = ComponentProps<typeof Button> & { isActive?: boolean };
 
 export function PaginationLink({ isActive, ...props }: PaginationLinkProps) {
-  return <Button type="button" size="icon" variant={isActive ? 'outline' : 'ghost'} aria-current={isActive ? 'page' : undefined} {...props} />;
+  return <Button type="button" size="icon" variant={isActive ? 'secondary' : 'ghost'} aria-current={isActive ? 'page' : undefined} {...props} />;
 }
 
 export function PaginationPrevious({ className, ...props }: PaginationLinkProps) {

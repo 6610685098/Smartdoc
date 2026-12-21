@@ -1,7 +1,8 @@
 import { Clock, FileText, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import type { DocumentDto } from '@smartdoc/types';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusBadge } from '@/components/documents/document-status-badge';
 import { ExportDocumentMenu } from './export-document-button';
@@ -44,8 +45,8 @@ export function DocumentCard({ document, selected, onSelect, onMoveToTrash, tras
   const lastUpdatedThai = formatThaiDateTime(document.updatedAt || document.createdAt);
 
   return (
-    <div
-      className="group relative flex items-start justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/40 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-2 sm:items-center sm:p-5"
+    <Card
+      className="group relative flex items-start justify-between gap-4 p-4 transition-colors hover:border-primary/40 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-2 sm:items-center sm:p-5"
     >
       {/* Left: Icon and Document Info */}
       <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
@@ -69,7 +70,7 @@ export function DocumentCard({ document, selected, onSelect, onMoveToTrash, tras
         {/* Title & Metadata */}
         <div className="min-w-0 flex-1 space-y-1.5">
           <h2
-            className="text-base font-bold text-foreground leading-snug break-words"
+            className="text-base font-semibold text-foreground leading-snug break-words"
             title={document.title}
           >
             <Link
@@ -94,7 +95,7 @@ export function DocumentCard({ document, selected, onSelect, onMoveToTrash, tras
 
             {/* Version Indicator */}
             {document.currentVersionNumber ? (
-              <span className="text-[11px] font-mono text-muted-foreground/80 font-medium">
+              <span className="text-xs font-medium text-muted-foreground">
                 v{document.currentVersionNumber}
               </span>
             ) : null}
@@ -113,17 +114,17 @@ export function DocumentCard({ document, selected, onSelect, onMoveToTrash, tras
           getSource={() => ({ saved: true })} />
         {onMoveToTrash && (
           <details className="relative z-10">
-            <summary className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md border hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={`การจัดการเอกสาร ${title}`}>
+            <summary className={buttonVariants({ variant: 'outline', size: 'icon', className: 'size-8 list-none text-destructive hover:bg-destructive-soft hover:text-destructive' })} aria-label={`การจัดการเอกสาร ${title}`}>
               <Trash2 className="size-4" aria-hidden="true" />
             </summary>
             <div className="absolute right-0 top-full mt-2 w-max rounded-md border bg-card p-1 shadow-lg">
-              <Button type="button" variant="ghost" size="sm" disabled={trashPending} onClick={() => onMoveToTrash(document.id)}>
+              <Button type="button" variant="ghost" size="sm" className="text-destructive hover:bg-destructive-soft hover:text-destructive" disabled={trashPending} onClick={() => onMoveToTrash(document.id)}>
                 ย้ายไปถังขยะ
               </Button>
             </div>
           </details>
         )}
       </div>
-    </div>
+    </Card>
   );
 }

@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/documents/error-state';
 import { LoadingState } from '@/components/documents/loading-state';
 import { PageHeader } from '@/components/documents/page-header';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { deleteDocumentPermanently, DocumentsApiError, listTrashedDocuments, restoreDocument, type TrashedDocument } from '@/lib/documents-api';
 
@@ -84,23 +85,25 @@ export default function TrashPage() {
       ) : (
         <ul className="space-y-3">
           {documents.map(({ id, title, deletedAt }) => (
-            <li key={id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-              <div className="min-w-0">
-                <h2 className="break-words font-semibold">{title || 'เอกสารไม่มีชื่อ'}</h2>
-                <p className="text-sm text-muted-foreground">ย้ายไปถังขยะ <time dateTime={deletedAt}>{deletionDate.format(new Date(deletedAt))}</time></p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={pendingAction !== null} onClick={() => void handleAction(id, 'restore')}>
-                  {pendingAction?.id === id && pendingAction.action === 'restore' ? 'กำลังกู้คืน…' : 'กู้คืน'}
-                </Button>
-                <Button type="button" variant="destructive" disabled={pendingAction !== null} onClick={() => {
-                  // Render the document title before the dialog moves focus.
-                  flushSync(() => setDeleteTarget({ id, title }));
-                  confirmation.current?.showModal();
-                }}>
-                  {pendingAction?.id === id && pendingAction.action === 'delete' ? 'กำลังลบ…' : 'ลบถาวร'}
-                </Button>
-              </div>
+            <li key={id}>
+              <Card className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+                <div className="min-w-0">
+                  <h2 className="break-words font-semibold">{title || 'เอกสารไม่มีชื่อ'}</h2>
+                  <p className="text-sm text-muted-foreground">ย้ายไปถังขยะ <time dateTime={deletedAt}>{deletionDate.format(new Date(deletedAt))}</time></p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" disabled={pendingAction !== null} onClick={() => void handleAction(id, 'restore')}>
+                    {pendingAction?.id === id && pendingAction.action === 'restore' ? 'กำลังกู้คืน…' : 'กู้คืน'}
+                  </Button>
+                  <Button type="button" variant="destructive" disabled={pendingAction !== null} onClick={() => {
+                    // Render the document title before the dialog moves focus.
+                    flushSync(() => setDeleteTarget({ id, title }));
+                    confirmation.current?.showModal();
+                  }}>
+                    {pendingAction?.id === id && pendingAction.action === 'delete' ? 'กำลังลบ…' : 'ลบถาวร'}
+                  </Button>
+                </div>
+              </Card>
             </li>
           ))}
         </ul>

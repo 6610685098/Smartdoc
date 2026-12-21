@@ -43,7 +43,7 @@ const PAGES_PER_GROUP = 3;
 const thaiTitleCollator = new Intl.Collator('th-TH');
 const untitledDocumentName = 'เอกสารไม่มีชื่อ';
 const filterStatuses = ['DRAFT', 'FINAL', 'ARCHIVED'] as const satisfies readonly DocumentStatus[];
-const filterControlClass = 'rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const filterControlClass = 'rounded-md border border-input bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const documentSortOptions = [
   { value: 'recent', label: 'แก้ไขล่าสุด' },
@@ -258,7 +258,7 @@ export default function DocumentsPage() {
     <nav aria-label="แถบนำทางตำแหน่ง" className="flex items-center gap-2 text-sm text-muted-foreground">
       <Link
         href="/"
-        className="flex items-center gap-1.5 font-medium hover:text-primary transition-colors"
+        className="flex items-center gap-1.5 rounded-sm font-medium transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Home className="h-4 w-4" aria-hidden="true" />
         <span>หน้าหลัก</span>
@@ -387,7 +387,7 @@ export default function DocumentsPage() {
                 if (!trashInFlight.current) setBulkTrashOpen(open);
               }}>
                 <AlertDialogTrigger asChild>
-                  <Button ref={bulkTrashTrigger} type="button" variant="outline" size="sm" disabled={selectedDocuments.length === 0 || trashPending}>
+                  <Button ref={bulkTrashTrigger} type="button" variant="outline" size="sm" className="text-destructive hover:bg-destructive-soft hover:text-destructive" disabled={selectedDocuments.length === 0 || trashPending}>
                     <Trash2 aria-hidden="true" /> ย้ายรายการที่เลือกไปถังขยะ
                   </Button>
                 </AlertDialogTrigger>
