@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { AuthApiError } from '@/lib/auth-api';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { Button } from '@/components/ui/button';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -93,10 +95,10 @@ export default function RegisterPage() {
 
   if (isAuthLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f0f4f9]">
+      <div className={`flex min-h-screen items-center justify-center bg-background ${ncsaTheme}`}>
         <div className="flex flex-col items-center gap-3">
-          <div className="h-9 w-9 animate-spin rounded-full border-3 border-[#0f2d59] border-t-transparent" />
-          <p className="text-sm font-medium text-slate-500">กำลังตรวจสอบข้อมูลผู้ใช้งาน...</p>
+          <div className="h-9 w-9 animate-spin rounded-full border-3 border-primary border-t-transparent" />
+          <p className="text-sm font-medium text-muted-foreground">กำลังตรวจสอบข้อมูลผู้ใช้งาน...</p>
         </div>
       </div>
     );
@@ -105,10 +107,10 @@ export default function RegisterPage() {
   return (
     <AuthLayout>
       <header className="mb-5 lg:mb-6">
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0f2d59] tracking-tight">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">
           ลงทะเบียนบัญชีใหม่
         </h2>
-        <p className="mt-1 text-sm text-[#64748b]">
+        <p className="mt-1 text-sm text-muted-foreground">
           สร้างบัญชีผู้ใช้งานระบบสารบรรณและเอกสารราชการไทย
         </p>
       </header>
@@ -117,10 +119,10 @@ export default function RegisterPage() {
       {errorMessage && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
+          className="mb-4 flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive-soft p-3.5 text-sm text-destructive"
         >
           <svg
-            className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+            className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -143,9 +145,9 @@ export default function RegisterPage() {
         <div>
           <label
             htmlFor="fullName"
-            className="mb-1 block text-sm font-semibold text-[#0f2d59]"
+            className="mb-1 block text-sm font-semibold text-primary"
           >
-            ชื่อ - นามสกุล <span className="text-red-500">*</span>
+            ชื่อ - นามสกุล <span className="text-destructive">*</span>
           </label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -175,16 +177,16 @@ export default function RegisterPage() {
                 if (fieldErrors.fullName) setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
               }}
               placeholder="เช่น นายสมชาย ใจดี หรือ ดร.สมศรี รักชาติ"
-              className={`block w-full h-11 rounded-xl border bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-3.5 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
                 fieldErrors.fullName
-                  ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-[#dce5f2] focus:border-[#009bb3] focus:ring-[#009bb3]/20'
+                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                  : 'border-input focus:border-ring focus:ring-ring/20'
               }`}
               disabled={isSubmitting}
             />
           </div>
           {fieldErrors.fullName && (
-            <p className="mt-1 text-xs text-red-600 font-medium">
+            <p className="mt-1 text-xs text-destructive font-medium">
               {fieldErrors.fullName}
             </p>
           )}
@@ -194,9 +196,9 @@ export default function RegisterPage() {
         <div>
           <label
             htmlFor="email"
-            className="mb-1 block text-sm font-semibold text-[#0f2d59]"
+            className="mb-1 block text-sm font-semibold text-primary"
           >
-            อีเมล <span className="text-red-500">*</span>
+            อีเมล <span className="text-destructive">*</span>
           </label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -226,16 +228,16 @@ export default function RegisterPage() {
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
               placeholder="you@example.com"
-              className={`block w-full h-11 rounded-xl border bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-3.5 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
                 fieldErrors.email
-                  ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-[#dce5f2] focus:border-[#009bb3] focus:ring-[#009bb3]/20'
+                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                  : 'border-input focus:border-ring focus:ring-ring/20'
               }`}
               disabled={isSubmitting}
             />
           </div>
           {fieldErrors.email && (
-            <p className="mt-1 text-xs text-red-600 font-medium">
+            <p className="mt-1 text-xs text-destructive font-medium">
               {fieldErrors.email}
             </p>
           )}
@@ -245,9 +247,9 @@ export default function RegisterPage() {
         <div>
           <label
             htmlFor="password"
-            className="mb-1 block text-sm font-semibold text-[#0f2d59]"
+            className="mb-1 block text-sm font-semibold text-primary"
           >
-            รหัสผ่าน <span className="text-red-500">*</span>
+            รหัสผ่าน <span className="text-destructive">*</span>
           </label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -277,17 +279,17 @@ export default function RegisterPage() {
                 if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="ความยาวอย่างน้อย 6 ตัวอักษร"
-              className={`block w-full h-11 rounded-xl border bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-10 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
                 fieldErrors.password
-                  ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-[#dce5f2] focus:border-[#009bb3] focus:ring-[#009bb3]/20'
+                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                  : 'border-input focus:border-ring focus:ring-ring/20'
               }`}
               disabled={isSubmitting}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
               aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             >
               {showPassword ? (
@@ -324,7 +326,7 @@ export default function RegisterPage() {
             </button>
           </div>
           {fieldErrors.password && (
-            <p className="mt-1 text-xs text-red-600 font-medium">
+            <p className="mt-1 text-xs text-destructive font-medium">
               {fieldErrors.password}
             </p>
           )}
@@ -334,9 +336,9 @@ export default function RegisterPage() {
         <div>
           <label
             htmlFor="confirmPassword"
-            className="mb-1 block text-sm font-semibold text-[#0f2d59]"
+            className="mb-1 block text-sm font-semibold text-primary"
           >
-            ยืนยันรหัสผ่าน <span className="text-red-500">*</span>
+            ยืนยันรหัสผ่าน <span className="text-destructive">*</span>
           </label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -366,17 +368,17 @@ export default function RegisterPage() {
                 if (fieldErrors.confirmPassword) setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
               }}
               placeholder="พิมพ์รหัสผ่านอีกครั้ง"
-              className={`block w-full h-11 rounded-xl border bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+              className={`block w-full h-11 rounded-xl border bg-card pl-10 pr-10 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
                 fieldErrors.confirmPassword
-                  ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-[#dce5f2] focus:border-[#009bb3] focus:ring-[#009bb3]/20'
+                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                  : 'border-input focus:border-ring focus:ring-ring/20'
               }`}
               disabled={isSubmitting}
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
               aria-label={showConfirmPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             >
               {showConfirmPassword ? (
@@ -413,7 +415,7 @@ export default function RegisterPage() {
             </button>
           </div>
           {fieldErrors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-600 font-medium">
+            <p className="mt-1 text-xs text-destructive font-medium">
               {fieldErrors.confirmPassword}
             </p>
           )}
@@ -421,10 +423,11 @@ export default function RegisterPage() {
 
         {/* Submit Button */}
         <div className="pt-1.5">
-          <button
+          <Button
             type="submit"
             disabled={isSubmitting}
-            className="flex h-11 lg:h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0f2d59] px-4 text-sm sm:text-base font-semibold text-white shadow-sm transition hover:bg-[#0c2447] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2d59] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            size="lg"
+            className="w-full px-4 text-sm sm:text-base lg:h-12"
           >
             {isSubmitting ? (
               <>
@@ -454,17 +457,17 @@ export default function RegisterPage() {
             ) : (
               <span>ลงทะเบียนเข้าใช้งาน</span>
             )}
-          </button>
+          </Button>
         </div>
       </form>
 
       {/* Divider and Login Link */}
-      <div className="mt-5 border-t border-[#dce5f2]/80 pt-4 text-center">
-        <p className="text-xs sm:text-sm text-slate-500">
+      <div className="mt-5 border-t border-border/80 pt-4 text-center">
+        <p className="text-xs sm:text-sm text-muted-foreground">
           มีบัญชีผู้ใช้งานอยู่แล้ว?{' '}
           <Link
             href="/login"
-            className="font-semibold text-[#009bb3] hover:text-[#008296] hover:underline"
+            className="font-semibold rounded-sm text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             เข้าสู่ระบบ
           </Link>

@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { AuthApiError } from '@/lib/auth-api';
 import { AuthLayout } from '@/components/auth/auth-layout';
+import { Button } from '@/components/ui/button';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -71,10 +73,10 @@ export default function LoginPage() {
 
   if (isAuthLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f0f4f9]">
+      <div className={`flex min-h-screen items-center justify-center bg-background ${ncsaTheme}`}>
         <div className="flex flex-col items-center gap-3">
-          <div className="h-9 w-9 animate-spin rounded-full border-3 border-[#0f2d59] border-t-transparent" />
-          <p className="text-sm font-medium text-slate-500">กำลังตรวจสอบข้อมูลผู้ใช้งาน...</p>
+          <div className="h-9 w-9 animate-spin rounded-full border-3 border-primary border-t-transparent" />
+          <p className="text-sm font-medium text-muted-foreground">กำลังตรวจสอบข้อมูลผู้ใช้งาน...</p>
         </div>
       </div>
     );
@@ -83,10 +85,10 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <header className="mb-6 lg:mb-8">
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0f2d59] tracking-tight">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">
           เข้าสู่ระบบ
         </h2>
-        <p className="mt-1 text-sm text-[#64748b]">
+        <p className="mt-1 text-sm text-muted-foreground">
           กรอกอีเมลและรหัสผ่านของหน่วยงาน
         </p>
       </header>
@@ -95,10 +97,10 @@ export default function LoginPage() {
       {errorMessage && (
         <div
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive-soft p-3.5 text-sm text-destructive"
         >
           <svg
-            className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+            className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -121,7 +123,7 @@ export default function LoginPage() {
         <div>
           <label
             htmlFor="email"
-            className="mb-1.5 block text-sm font-semibold text-[#0f2d59]"
+            className="mb-1.5 block text-sm font-semibold text-primary"
           >
             อีเมล
           </label>
@@ -153,16 +155,16 @@ export default function LoginPage() {
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
               placeholder="you@example.com"
-              className={`block w-full h-11 lg:h-12 rounded-xl border bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+              className={`block w-full h-11 lg:h-12 rounded-xl border bg-card pl-10 pr-3.5 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
                 fieldErrors.email
-                  ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-[#dce5f2] focus:border-[#009bb3] focus:ring-[#009bb3]/20'
+                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                  : 'border-input focus:border-ring focus:ring-ring/20'
               }`}
               disabled={isSubmitting}
             />
           </div>
           {fieldErrors.email && (
-            <p className="mt-1 text-xs text-red-600 font-medium">
+            <p className="mt-1 text-xs text-destructive font-medium">
               {fieldErrors.email}
             </p>
           )}
@@ -172,7 +174,7 @@ export default function LoginPage() {
         <div>
           <label
             htmlFor="password"
-            className="mb-1.5 block text-sm font-semibold text-[#0f2d59]"
+            className="mb-1.5 block text-sm font-semibold text-primary"
           >
             รหัสผ่าน
           </label>
@@ -204,17 +206,17 @@ export default function LoginPage() {
                 if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="••••••••"
-              className={`block w-full h-11 lg:h-12 rounded-xl border bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+              className={`block w-full h-11 lg:h-12 rounded-xl border bg-card pl-10 pr-10 text-sm text-foreground placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
                 fieldErrors.password
-                  ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-[#dce5f2] focus:border-[#009bb3] focus:ring-[#009bb3]/20'
+                  ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
+                  : 'border-input focus:border-ring focus:ring-ring/20'
               }`}
               disabled={isSubmitting}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer"
               aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             >
               {showPassword ? (
@@ -251,17 +253,18 @@ export default function LoginPage() {
             </button>
           </div>
           {fieldErrors.password && (
-            <p className="mt-1 text-xs text-red-600 font-medium">
+            <p className="mt-1 text-xs text-destructive font-medium">
               {fieldErrors.password}
             </p>
           )}
         </div>
 
         {/* Submit Button */}
-        <button
+        <Button
           type="submit"
           disabled={isSubmitting}
-          className="mt-2 flex h-11 lg:h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0f2d59] px-4 text-sm sm:text-base font-semibold text-white shadow-sm transition hover:bg-[#0c2447] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2d59] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+          size="lg"
+          className="mt-2 w-full px-4 text-sm sm:text-base lg:h-12"
         >
           {isSubmitting ? (
             <>
@@ -291,7 +294,7 @@ export default function LoginPage() {
           ) : (
             <span>เข้าสู่ระบบ</span>
           )}
-        </button>
+        </Button>
       </form>
 
       {/* Demo Account Hint Box */}
@@ -303,19 +306,19 @@ export default function LoginPage() {
             setPassword('Demo1234');
             setFieldErrors({});
           }}
-          className="w-full rounded-xl bg-[#edf2f9] px-3.5 py-2.5 text-xs text-[#475569] text-center transition-colors hover:bg-[#e2eaf5] cursor-pointer"
+          className="w-full rounded-xl bg-muted px-3.5 py-2.5 text-xs text-muted-foreground text-center transition-colors hover:bg-secondary cursor-pointer"
           title="คลิกเพื่อกรอกข้อมูลบัญชีทดลอง"
         >
-          บัญชีทดลอง: <strong className="text-[#0f2d59]">demo@ncsa.go.th</strong> / <strong className="text-[#0f2d59]">Demo1234</strong>
+          บัญชีทดลอง: <strong className="text-primary">demo@ncsa.go.th</strong> / <strong className="text-primary">Demo1234</strong>
         </button>
 
         {/* Register Link */}
         <div className="text-center pt-1">
-          <p className="text-xs sm:text-sm text-slate-500">
+          <p className="text-xs sm:text-sm text-muted-foreground">
             ยังไม่มีบัญชีผู้ใช้งาน?{' '}
             <Link
               href="/register"
-              className="font-semibold text-[#009bb3] hover:text-[#008296] hover:underline"
+              className="font-semibold rounded-sm text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               ลงทะเบียนเข้าใช้งาน
             </Link>
