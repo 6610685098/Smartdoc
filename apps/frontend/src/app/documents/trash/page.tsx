@@ -155,22 +155,24 @@ export default function TrashPage() {
               <li key={id}>
                 <Card className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
                   <div className="flex min-w-0 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      aria-label={`เลือกเอกสาร ${title || 'เอกสารไม่มีชื่อ'}`}
-                      className={checkboxClassName}
-                      checked={selectedIds.has(id)}
-                      disabled={pendingAction !== null}
-                      onChange={(event) => {
-                        const checked = event.currentTarget.checked;
-                        setSelectedIds((previous) => {
-                          const next = new Set(previous);
-                          if (checked) next.add(id);
-                          else next.delete(id);
-                          return next;
-                        });
-                      }}
-                    />
+                    <label className="relative flex size-4 shrink-0 cursor-pointer has-disabled:cursor-default after:absolute after:-inset-x-3 after:-inset-y-5">
+                      <input
+                        type="checkbox"
+                        aria-label={`เลือกเอกสาร ${title || 'เอกสารไม่มีชื่อ'}`}
+                        className={checkboxClassName}
+                        checked={selectedIds.has(id)}
+                        disabled={pendingAction !== null}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked;
+                          setSelectedIds((previous) => {
+                            const next = new Set(previous);
+                            if (checked) next.add(id);
+                            else next.delete(id);
+                            return next;
+                          });
+                        }}
+                      />
+                    </label>
                     <div className="min-w-0">
                       <h2 className="break-words font-semibold">{title || 'เอกสารไม่มีชื่อ'}</h2>
                       <p className="text-sm text-muted-foreground">ย้ายไปถังขยะ <time dateTime={deletedAt}>{deletionDate.format(new Date(deletedAt))}</time></p>
