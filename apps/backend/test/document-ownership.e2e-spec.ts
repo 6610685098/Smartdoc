@@ -127,7 +127,7 @@ describe('Document ownership over HTTP', () => {
 
     vi.stubEnv('GEMINI_PILOT_ENABLED', 'false');
     vi.stubEnv('GEMINI_API_KEY', 'test-only-gemini-key');
-    vi.stubEnv('GEMINI_MODEL', 'gemini-test');
+    vi.stubEnv('GEMINI_MODEL', 'gemini-2.5-flash');
     try {
       const { body: disabledTemplate } = await owner.client.get(`${documentsPath}/announcement-template`).expect(200);
       expect(disabledTemplate.draftingAvailable).toBe(false);
@@ -147,7 +147,7 @@ describe('Document ownership over HTTP', () => {
       }).expect(200);
       expect(generated.body).toEqual({ draft });
       const [url, options] = mockGemini.mock.calls[0]!;
-      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent');
+      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
       expect(options?.headers).toMatchObject({ 'x-goog-api-key': 'test-only-gemini-key' });
       expect(options?.signal).toBeInstanceOf(AbortSignal);
       if (typeof options?.body !== 'string') throw new Error('Expected a JSON Gemini request body');

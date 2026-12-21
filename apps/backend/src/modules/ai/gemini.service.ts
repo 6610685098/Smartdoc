@@ -19,7 +19,7 @@ export class GeminiService {
   private configuration() {
     const key = process.env.GEMINI_API_KEY?.trim();
     const model = process.env.GEMINI_MODEL?.trim();
-    if (process.env.GEMINI_PILOT_ENABLED !== 'true' || !key || !model || !/^[a-z\d-]+$/i.test(model)) {
+    if (process.env.GEMINI_PILOT_ENABLED !== 'true' || !key || !model || !/^[a-z\d]+(?:[.-][a-z\d]+)*$/i.test(model)) {
       return null;
     }
     return { key, model };
