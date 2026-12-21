@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { AnnouncementTemplateDto, CreateAnnouncementRequest } from '@smartdoc/types';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,6 +26,21 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
   const draftInputRevision = useRef(0);
   const canDraft = Boolean(values.agency.trim() && values.subject.trim());
   const showDraftColumn = template.draftingAvailable && Boolean(draft || draftError || isDrafting);
+
+  useLayoutEffect(() => {
+    const field = bodyField.current;
+    if (!field || CSS.supports('field-sizing', 'content')) return;
+
+    function resize() {
+      if (!field) return;
+      field.style.height = 'auto';
+      field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [values.body, showDraftColumn]);
 
   function invalidateDraft() {
     draftInputRevision.current += 1;
