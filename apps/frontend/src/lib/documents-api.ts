@@ -1,4 +1,4 @@
-import type { AnnouncementTemplateDto, CreateAnnouncementRequest, DocumentDto, DocumentListQuery } from '@smartdoc/types';
+import type { AnnouncementTemplateDto, CreateAnnouncementRequest, DraftAnnouncementRequest, DocumentDto, DocumentListQuery } from '@smartdoc/types';
 
 export class DocumentsApiError extends Error {
   statusCode: number;
@@ -67,6 +67,21 @@ export async function getAnnouncementTemplate(signal?: AbortSignal): Promise<Ann
     throw new DocumentsApiError(parseErrorMessage(data, response.status), response.status);
   }
   return data;
+}
+
+export async function draftAnnouncement(values: DraftAnnouncementRequest): Promise<string> {
+  const fallback = 'ร่างเนื้อหาไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+  const response = await fetch(`${getApiBaseUrl()}/documents/announcement-draft`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(values),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || typeof data?.draft !== 'string' || !data.draft.trim()) {
+    throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
+  }
+  return data.draft;
 }
 
 export async function createAnnouncement(
