@@ -169,6 +169,25 @@ describe('Document ownership over HTTP', () => {
       mockGemini.mockResolvedValueOnce(new Response('raw provider diagnostic', { status: 429 }));
       const failure = await owner.client.post(route).send(input).expect(503);
       expect(failure.body.message).toBe('AI ยังตอบกลับไม่ได้ กรุณาลองใหม่อีกครั้ง');
+
+      mockGemini.mockResolvedValueOnce(providerReply('ก'.repeat(35_000)));
+      await owner.client.post(route).send(input).expect(503);
+
+      const timer = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timer.signal);
+      try {
+        mockGemini.mockImplementationOnce(() => {
+          timer.abort();
+          return Promise.reject(new Error('Mocked Gemini call aborted'));
+        });
+        const timedOut = await owner.client.post(route).send(input).expect(503);
+        expect(timeout).toHaveBeenCalledWith(30_000);
+        expect(mockGemini.mock.calls[5]?.[1]?.signal).toBe(timer.signal);
+        expect(timedOut.body.message).toBe('AI ใช้เวลาตอบนานเกินไป กรุณาลองใหม่อีกครั้ง');
+      } finally {
+        timeout.mockRestore();
+      }
+
       expect((await owner.client.get(documentsPath).expect(200)).body).toEqual([]);
       expect(await prisma!.aiConversation.count({ where: { userId: owner.id } })).toBe(0);
 
@@ -178,7 +197,7 @@ describe('Document ownership over HTTP', () => {
       const { body: document } = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
       expect(document.variables.values).toEqual({ ...input, body: confirmed });
       expect(JSON.stringify(document.content)).toContain(confirmed);
-      expect(mockGemini).toHaveBeenCalledTimes(4);
+      expect(mockGemini).toHaveBeenCalledTimes(6);
     } finally {
       mockGemini.mockRestore();
       vi.stubEnv('GEMINI_PILOT_ENABLED', 'false');
