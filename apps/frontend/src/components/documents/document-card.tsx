@@ -51,13 +51,15 @@ export function DocumentCard({ document, selected, onSelect, onMoveToTrash, tras
       {/* Left: Icon and Document Info */}
       <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
         {onSelect && (
-          <input
-            type="checkbox"
-            aria-label={`เลือกเอกสาร ${title}`}
-            checked={selected}
-            onChange={(event) => onSelect(document.id, event.currentTarget.checked)}
-            className="relative z-10 size-4 shrink-0 self-center accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          />
+          <label className="relative z-10 flex size-4 shrink-0 cursor-pointer self-center after:absolute after:-inset-x-3 after:-inset-y-5">
+            <input
+              type="checkbox"
+              aria-label={`เลือกเอกสาร ${title}`}
+              checked={selected}
+              onChange={(event) => onSelect(document.id, event.currentTarget.checked)}
+              className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            />
+          </label>
         )}
         {/* Document Icon */}
         <div
