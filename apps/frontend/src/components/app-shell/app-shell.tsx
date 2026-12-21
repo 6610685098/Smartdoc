@@ -131,13 +131,13 @@ export function AppShell({
   return (
     <div className={cn('flex w-full overflow-hidden bg-background', hasMobileMenu ? 'h-dvh' : 'h-screen',
       ncsaTheme, 'text-foreground')}>
-      <aside className={cn(ncsaTheme, 'w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
+      <aside className={cn('w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
         hasMobileMenu ? 'hidden md:flex' : 'flex')} aria-label="เมนูหลัก">
         {sidebar}
       </aside>
       {hasMobileMenu && (
         <dialog ref={navigation} aria-label="เมนูหลัก"
-          className={cn(ncsaTheme, 'fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-64 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl backdrop:bg-foreground/30')}>
+          className="fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-64 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl backdrop:bg-foreground/30">
           <div className="flex h-full flex-col" onClick={(event) => {
             if (event.target instanceof Element && event.target.closest('a')) navigation.current?.close();
           }}>

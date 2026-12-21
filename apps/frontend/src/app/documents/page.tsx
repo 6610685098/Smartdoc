@@ -36,6 +36,7 @@ import { EmptyState } from '@/components/documents/empty-state';
 import { documentStatusConfig } from '@/components/documents/document-status-badge';
 import { listDocuments, listTrashedDocuments, moveDocumentToTrash, DocumentsApiError } from '@/lib/documents-api';
 import { useAuth } from '@/hooks/use-auth';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 import { DocumentList } from './_components/document-list';
 
 const DOCUMENTS_PER_PAGE = 6;
@@ -392,7 +393,7 @@ export default function DocumentsPage() {
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent
-                  className="w-[calc(100%-2rem)] rounded-lg"
+                  className={`w-[calc(100%-2rem)] rounded-lg ${ncsaTheme}`}
                   onCloseAutoFocus={(event) => {
                     if (!bulkTrashTrigger.current || bulkTrashTrigger.current.disabled) {
                       event.preventDefault();
