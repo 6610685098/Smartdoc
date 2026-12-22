@@ -120,10 +120,27 @@ describe('Document ownership over HTTP', () => {
     const draft = 'ขอแจ้งให้ทราบว่าหน่วยงานจะปิดปรับปรุงระบบ';
     const input = { agency: 'หน่วยงานจำลอง', subject: 'ปิดปรับปรุงระบบ', body: '- ปิดปรับปรุงระบบ' };
     const mockGemini = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
-    const providerReply = (text: string) => Response.json({
-      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'hidden thought', thought: true }, { text }] } }],
-      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 },
-    });
+    const providerReply = (text: string, complete = true, splitAt = text.length) => {
+      const first = { candidates: [{ content: { parts: [
+        { text: 'hidden thought', thought: true },
+        { text: text.slice(0, splitAt) },
+      ] } }] };
+      const last = { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: text.slice(splitAt) }] } }],
+        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 } };
+      const frames = complete ? [first, last] : [first];
+      const bytes = new TextEncoder().encode(frames.map((frame) => `data: ${JSON.stringify(frame)}\r\n\r\n`).join(''));
+      // The one-byte chunks split both the SSE delimiters and Thai UTF-8 characters.
+      return new Response(new ReadableStream({
+        start(controller) {
+          if (bytes.length < 1_000) {
+            for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+          } else {
+            controller.enqueue(bytes);
+          }
+          controller.close();
+        },
+      }), { headers: { 'Content-Type': 'text/event-stream' } });
+    };
 
     vi.stubEnv('GEMINI_PILOT_ENABLED', 'false');
     vi.stubEnv('GEMINI_API_KEY', 'test-only-gemini-key');
@@ -141,13 +158,18 @@ describe('Document ownership over HTTP', () => {
 
       const { body: template } = await owner.client.get(`${documentsPath}/announcement-template`).expect(200);
       expect(template.draftingAvailable).toBe(true);
-      mockGemini.mockResolvedValueOnce(providerReply(draft));
+      mockGemini.mockResolvedValueOnce(providerReply(draft, true, 10));
       const generated = await owner.client.post(route).send({
         ...input, signerName: 'do not send', userId: 'do not send',
       }).expect(200);
-      expect(generated.body).toEqual({ draft });
+      expect(generated.headers['content-type']).toMatch(/application\/x-ndjson/);
+      expect(generated.text.trim().split('\n').map((line) => JSON.parse(line))).toEqual([
+        { type: 'delta', text: draft.slice(0, 10) },
+        { type: 'delta', text: draft.slice(10) },
+        { type: 'done', draft },
+      ]);
       const [url, options] = mockGemini.mock.calls[0]!;
-      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse');
       expect(options?.headers).toMatchObject({ 'x-goog-api-key': 'test-only-gemini-key' });
       expect(options?.signal).toBeInstanceOf(AbortSignal);
       if (typeof options?.body !== 'string') throw new Error('Expected a JSON Gemini request body');
@@ -176,6 +198,13 @@ describe('Document ownership over HTTP', () => {
       mockGemini.mockResolvedValueOnce(providerReply(`ก${'\n'.repeat(42_000)}ข`));
       await owner.client.post(route).send(input).expect(503);
 
+      mockGemini.mockResolvedValueOnce(providerReply(draft, false));
+      const incomplete = await owner.client.post(route).send(input).expect(200);
+      expect(incomplete.text.trim().split('\n').map((line) => JSON.parse(line))).toEqual([
+        { type: 'delta', text: draft },
+        { type: 'error', message: 'AI ยังตอบกลับไม่ได้ กรุณาลองใหม่อีกครั้ง' },
+      ]);
+
       const timer = new AbortController();
       const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timer.signal);
       try {
@@ -185,7 +214,7 @@ describe('Document ownership over HTTP', () => {
         });
         const timedOut = await owner.client.post(route).send(input).expect(503);
         expect(timeout).toHaveBeenCalledWith(30_000);
-        expect(mockGemini.mock.calls.at(-1)?.[1]?.signal).toBe(timer.signal);
+        expect(mockGemini.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
         expect(timedOut.body.message).toBe('AI ใช้เวลาตอบนานเกินไป กรุณาลองใหม่อีกครั้ง');
       } finally {
         timeout.mockRestore();
@@ -200,7 +229,7 @@ describe('Document ownership over HTTP', () => {
       const { body: document } = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
       expect(document.variables.values).toEqual({ ...input, body: confirmed });
       expect(JSON.stringify(document.content)).toContain(confirmed);
-      expect(mockGemini).toHaveBeenCalledTimes(7);
+      expect(mockGemini).toHaveBeenCalledTimes(8);
     } finally {
       mockGemini.mockRestore();
       vi.stubEnv('GEMINI_PILOT_ENABLED', 'false');

@@ -1,0 +1,17 @@
+@media (prefers-reduced-motion: no-preference) {
+  .preview {
+    animation: reveal-draft 200ms ease-out both;
+  }
+}
+
+@keyframes reveal-draft {
+  from {
+    opacity: 0;
+    transform: translateX(0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

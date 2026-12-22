@@ -13,12 +13,15 @@ import {
   Post,
   Put,
   Query,
+  Res,
+  ServiceUnavailableException,
   StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import type { AuthUser } from '@smartdoc/types';
 import { DocumentsService } from './documents.service.js';
 import { CreateDocumentDto } from './dto/create-document.dto.js';
@@ -60,16 +63,43 @@ export class DocumentsController {
 
   @Post('announcement-draft')
   @HttpCode(HttpStatus.OK)
-  async draftAnnouncement(@Body() dto: DraftAnnouncementDto) {
+  async draftAnnouncement(@Body() dto: DraftAnnouncementDto, @Res() response: Response) {
     const { agency, subject, body } = dto;
-    const draft = await this.gemini.generateText(
-      announcementInstruction,
-      JSON.stringify({ agency, subject, body }),
-      (text) => docxBodyText.test(text)
-        && Buffer.byteLength(JSON.stringify(text)) <= maxDraftJsonBytes
-        && text.split(announcementParagraphBreak, maxDraftParagraphs + 1).length <= maxDraftParagraphs,
-    );
-    return { draft };
+    const disconnected = new AbortController();
+    const disconnect = () => disconnected.abort();
+    response.once('close', disconnect);
+
+    try {
+      const draft = await this.gemini.streamText(
+        announcementInstruction,
+        JSON.stringify({ agency, subject, body }),
+        (text) => docxBodyText.test(text)
+          && Buffer.byteLength(JSON.stringify(text)) <= maxDraftJsonBytes
+          && text.split(announcementParagraphBreak, maxDraftParagraphs + 1).length <= maxDraftParagraphs,
+        (text) => {
+          if (disconnected.signal.aborted) return;
+          if (!response.headersSent) {
+            response.set({
+              'Content-Type': 'application/x-ndjson; charset=utf-8',
+              'Cache-Control': 'no-store, no-transform',
+              'X-Accel-Buffering': 'no',
+            });
+          }
+          response.write(JSON.stringify({ type: 'delta', text }) + '\n');
+        },
+        disconnected.signal,
+      );
+      if (!disconnected.signal.aborted) response.end(JSON.stringify({ type: 'done', draft }) + '\n');
+    } catch (error) {
+      if (disconnected.signal.aborted) return;
+      if (!response.headersSent) throw error;
+      const message = error instanceof ServiceUnavailableException
+        ? error.message
+        : 'ร่างเนื้อหาไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      response.end(JSON.stringify({ type: 'error', message }) + '\n');
+    } finally {
+      response.off('close', disconnect);
+    }
   }
 
   @Post('templates/:templateId')

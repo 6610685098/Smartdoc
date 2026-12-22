@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { AnnouncementTemplateDto, CreateAnnouncementRequest } from '@smartdoc/types';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { createAnnouncement, DocumentsApiError, draftAnnouncement } from '@/lib/documents-api';
 import { cn } from '@/lib/utils';
 import { AnnouncementDateField, readAnnouncementDate } from './announcement-date-field';
+import styles from './announcement-form.module.css';
 
 const labels = { agency: 'ประกาศ', subject: 'เรื่อง', body: 'ข้อความ', date: 'วันที่', signerName: 'ชื่อจริง', position: 'ตำแหน่ง' };
 
@@ -22,10 +23,11 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
   const [draft, setDraft] = useState<string | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [isDrafting, setIsDrafting] = useState(false);
-  const drafting = useRef(false);
-  const draftInputRevision = useRef(0);
+  const activeDraft = useRef<AbortController | null>(null);
   const canDraft = Boolean(values.agency.trim() && values.subject.trim());
-  const showDraftColumn = template.draftingAvailable && Boolean(draft || draftError || isDrafting);
+  const showDraftColumn = template.draftingAvailable && Boolean(draft);
+
+  useEffect(() => () => activeDraft.current?.abort(), []);
 
   useLayoutEffect(() => {
     const field = bodyField.current;
@@ -38,21 +40,29 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
     }
 
     resize();
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, [values.body, showDraftColumn]);
+    let width = field.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (field.clientWidth === width) return;
+      width = field.clientWidth;
+      resize();
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, [values.body]);
 
   function invalidateDraft() {
-    draftInputRevision.current += 1;
+    activeDraft.current?.abort();
+    activeDraft.current = null;
+    setIsDrafting(false);
     setDraft(null);
     setDraftError(null);
   }
 
   async function requestDraft() {
-    if (!canDraft || drafting.current || creating.current) return;
+    if (!canDraft || activeDraft.current || creating.current) return;
 
-    drafting.current = true;
-    const revision = draftInputRevision.current;
+    const request = new AbortController();
+    activeDraft.current = request;
     setDraft(null);
     setDraftError(null);
     setIsDrafting(true);
@@ -61,17 +71,22 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
         agency: values.agency.trim(),
         subject: values.subject.trim(),
         body: values.body,
-      });
-      if (draftInputRevision.current === revision) setDraft(result);
+      }, (text) => {
+        if (!request.signal.aborted) setDraft((current) => (current ?? '') + text);
+      }, request.signal);
+      if (!request.signal.aborted) setDraft(result);
     } catch (failure) {
-      if (draftInputRevision.current === revision) {
+      if (!request.signal.aborted) {
+        setDraft(null);
         setDraftError(failure instanceof DocumentsApiError
           ? failure.message
           : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่อีกครั้ง');
       }
     } finally {
-      drafting.current = false;
-      setIsDrafting(false);
+      if (activeDraft.current === request) {
+        activeDraft.current = null;
+        setIsDrafting(false);
+      }
     }
   }
 
@@ -153,12 +168,17 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
   }
 
   return (
-    <Card className={cn('p-6 sm:p-8', showDraftColumn ? 'max-w-5xl' : 'max-w-2xl')}>
+    <Card className={cn('p-6 motion-safe:transition-[max-width] motion-safe:duration-200 sm:p-8', showDraftColumn ? 'max-w-5xl' : 'max-w-2xl')}>
       <h2 className="text-xl font-bold text-primary">{template.title}</h2>
       <form noValidate onSubmit={submit} className="mt-6 space-y-5">
         {textField('agency', true)}
         {textField('subject', true)}
-        <div className={cn('grid items-start gap-4', showDraftColumn && 'lg:grid-cols-2')}>
+        <div className={cn(
+          'grid items-start lg:motion-safe:transition-[grid-template-columns,column-gap] lg:motion-safe:duration-200',
+          showDraftColumn
+            ? 'gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+            : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,0fr)] lg:gap-x-0',
+        )}>
           <div className="min-w-0 space-y-2">
             <label htmlFor="body" className="block text-sm font-semibold">
               {label('body')}
@@ -182,25 +202,22 @@ export function AnnouncementForm({ template, onBack, onCreated }: {
                 {isDrafting ? 'กำลังร่างเนื้อหา...' : 'ช่วยร่างเนื้อหา'}
               </Button>
             )}
+            {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
           </div>
-          {template.draftingAvailable && (
-            <div className="min-w-0 empty:hidden" aria-live="polite">
-              {isDrafting && <p className="text-sm text-muted-foreground">กำลังร่างเนื้อหาประกาศ...</p>}
-              {draftError && <p className="text-sm text-destructive">{draftError}</p>}
-              {draft && (
-                <section aria-labelledby="announcement-draft-title" className="space-y-2">
-                  <h3 id="announcement-draft-title" className="text-sm font-semibold">ร่างจาก AI</h3>
-                  <p className="rounded-md border border-input bg-muted/50 px-3 py-2 whitespace-pre-wrap wrap-anywhere">{draft}</p>
-                  <Button type="button" disabled={isCreating} onClick={() => {
-                    invalidateDraft();
-                    setValues((current) => ({ ...current, body: draft }));
-                    bodyField.current?.focus();
-                  }}>
-                    ใช้ร่างนี้
-                  </Button>
-                </section>
+          {showDraftColumn && draft && (
+            <section aria-labelledby="announcement-draft-title" className={cn('min-w-0 space-y-2 overflow-hidden', styles.preview)}>
+              <h3 id="announcement-draft-title" className="text-sm font-semibold">ร่างจาก AI</h3>
+              <p className="rounded-md border border-input bg-muted/50 px-3 py-2 whitespace-pre-wrap wrap-anywhere">{draft}</p>
+              {!isDrafting && (
+                <Button type="button" disabled={isCreating} onClick={() => {
+                  invalidateDraft();
+                  setValues((current) => ({ ...current, body: draft }));
+                  bodyField.current?.focus();
+                }}>
+                  ใช้ร่างนี้
+                </Button>
               )}
-            </div>
+            </section>
           )}
         </div>
         <AnnouncementDateField

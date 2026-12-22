@@ -69,19 +69,52 @@ export async function getAnnouncementTemplate(signal?: AbortSignal): Promise<Ann
   return data;
 }
 
-export async function draftAnnouncement(values: DraftAnnouncementRequest): Promise<string> {
+export async function draftAnnouncement(
+  values: DraftAnnouncementRequest,
+  onDelta: (text: string) => void,
+  signal: AbortSignal,
+): Promise<string> {
   const fallback = 'ร่างเนื้อหาไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
   const response = await fetch(`${getApiBaseUrl()}/documents/announcement-draft`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(values),
+    signal,
   });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || typeof data?.draft !== 'string' || !data.draft.trim()) {
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
     throw new DocumentsApiError(parseErrorMessage(data, response.status, fallback), response.status);
   }
-  return data.draft;
+  if (!response.body || !response.headers.get('Content-Type')?.startsWith('application/x-ndjson')) {
+    throw new DocumentsApiError(fallback);
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const event = JSON.parse(line);
+        if (event.type === 'delta' && typeof event.text === 'string') onDelta(event.text);
+        if (event.type === 'done' && typeof event.draft === 'string' && event.draft.trim()) return event.draft;
+        if (event.type === 'error' && typeof event.message === 'string') {
+          throw new DocumentsApiError(event.message);
+        }
+      }
+    }
+  } catch (error) {
+    if (signal.aborted || error instanceof DocumentsApiError) throw error;
+    throw new DocumentsApiError(fallback);
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  throw new DocumentsApiError(fallback);
 }
 
 export async function createAnnouncement(
