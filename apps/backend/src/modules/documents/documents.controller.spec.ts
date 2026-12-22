@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { GeminiService } from '../ai/gemini.service.js';
 
 describe('DocumentsController (FR-ACC-01)', () => {
   let controller: DocumentsController;
@@ -25,7 +26,7 @@ describe('DocumentsController (FR-ACC-01)', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DocumentsController],
-      providers: [{ provide: DocumentsService, useValue: service }],
+      providers: [{ provide: DocumentsService, useValue: service }, GeminiService],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })

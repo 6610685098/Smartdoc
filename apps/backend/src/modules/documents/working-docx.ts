@@ -23,6 +23,7 @@ const bodyPath = 'word/document.xml';
 export const WORKING_DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const MAX_WORKING_DOCX_BYTES = 20 * 1024 * 1024;
+export const announcementParagraphBreak = /\r\n|\r|\n/;
 
 export class AnnouncementDocxTooLargeError extends Error {}
 
@@ -82,7 +83,7 @@ export async function renderAnnouncementDocx({ agency, subject, body, date, sign
     const [firstSlot, continuationSlot] = slots;
 
     let nextIndex = 0;
-    for (const [index, text] of body.split(/\r\n|\r|\n/).entries()) {
+    for (const [index, text] of body.split(announcementParagraphBreak).entries()) {
       const editable = (index === 0 ? firstSlot : continuationSlot).cloneNode(true) as Element;
       const runs = children(editable, 'r');
       const run = runs[runs.length - 1];

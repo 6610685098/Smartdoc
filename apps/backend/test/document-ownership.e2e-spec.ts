@@ -114,6 +114,99 @@ describe('Document ownership over HTTP', () => {
     await client.post(`${documentsPath}/blank`).expect(401);
   });
 
+  it('requests a Gemini draft without creating a document, then saves only the confirmed text', async () => {
+    const owner = await signIn();
+    const route = `${documentsPath}/announcement-draft`;
+    const draft = 'ขอแจ้งให้ทราบว่าหน่วยงานจะปิดปรับปรุงระบบ';
+    const input = { agency: 'หน่วยงานจำลอง', subject: 'ปิดปรับปรุงระบบ', body: '- ปิดปรับปรุงระบบ' };
+    const mockGemini = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+    const providerReply = (text: string) => Response.json({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'hidden thought', thought: true }, { text }] } }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 },
+    });
+
+    vi.stubEnv('GEMINI_PILOT_ENABLED', 'false');
+    vi.stubEnv('GEMINI_API_KEY', 'test-only-gemini-key');
+    vi.stubEnv('GEMINI_MODEL', 'gemini-2.5-flash');
+    try {
+      const { body: disabledTemplate } = await owner.client.get(`${documentsPath}/announcement-template`).expect(200);
+      expect(disabledTemplate.draftingAvailable).toBe(false);
+      await owner.client.post(route).send(input).expect(503);
+      vi.stubEnv('GEMINI_PILOT_ENABLED', 'true');
+
+      await request(app!.getHttpServer()).post(route).send(input).expect(401);
+      await owner.client.post(route).send({ ...input, agency: ' ' }).expect(400);
+      await owner.client.post(route).send({ ...input, body: null }).expect(400);
+      expect(mockGemini).not.toHaveBeenCalled();
+
+      const { body: template } = await owner.client.get(`${documentsPath}/announcement-template`).expect(200);
+      expect(template.draftingAvailable).toBe(true);
+      mockGemini.mockResolvedValueOnce(providerReply(draft));
+      const generated = await owner.client.post(route).send({
+        ...input, signerName: 'do not send', userId: 'do not send',
+      }).expect(200);
+      expect(generated.body).toEqual({ draft });
+      const [url, options] = mockGemini.mock.calls[0]!;
+      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+      expect(options?.headers).toMatchObject({ 'x-goog-api-key': 'test-only-gemini-key' });
+      expect(options?.signal).toBeInstanceOf(AbortSignal);
+      if (typeof options?.body !== 'string') throw new Error('Expected a JSON Gemini request body');
+      expect(JSON.parse(options.body)).toMatchObject({
+        systemInstruction: { parts: [{ text: expect.stringContaining('ใช้เฉพาะข้อเท็จจริง') }] },
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
+      });
+
+      mockGemini.mockResolvedValueOnce(providerReply(draft));
+      const { body: _details, ...minimum } = input;
+      await owner.client.post(route).send(minimum).expect(200);
+      const minimumBody = mockGemini.mock.calls[1]?.[1]?.body;
+      if (typeof minimumBody !== 'string') throw new Error('Expected a JSON Gemini request body');
+      expect(JSON.parse(minimumBody).contents[0].parts[0].text)
+        .toBe(JSON.stringify(minimum));
+
+      mockGemini.mockResolvedValueOnce(providerReply('   '));
+      await owner.client.post(route).send(input).expect(503);
+      mockGemini.mockResolvedValueOnce(new Response('raw provider diagnostic', { status: 429 }));
+      const failure = await owner.client.post(route).send(input).expect(503);
+      expect(failure.body.message).toBe('AI ยังตอบกลับไม่ได้ กรุณาลองใหม่อีกครั้ง');
+
+      mockGemini.mockResolvedValueOnce(providerReply('ก'.repeat(35_000)));
+      await owner.client.post(route).send(input).expect(503);
+
+      mockGemini.mockResolvedValueOnce(providerReply(`ก${'\n'.repeat(42_000)}ข`));
+      await owner.client.post(route).send(input).expect(503);
+
+      const timer = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timer.signal);
+      try {
+        mockGemini.mockImplementationOnce(() => {
+          timer.abort();
+          return Promise.reject(new Error('Mocked Gemini call aborted'));
+        });
+        const timedOut = await owner.client.post(route).send(input).expect(503);
+        expect(timeout).toHaveBeenCalledWith(30_000);
+        expect(mockGemini.mock.calls.at(-1)?.[1]?.signal).toBe(timer.signal);
+        expect(timedOut.body.message).toBe('AI ใช้เวลาตอบนานเกินไป กรุณาลองใหม่อีกครั้ง');
+      } finally {
+        timeout.mockRestore();
+      }
+
+      expect((await owner.client.get(documentsPath).expect(200)).body).toEqual([]);
+      expect(await prisma!.aiConversation.count({ where: { userId: owner.id } })).toBe(0);
+
+      const confirmed = `${draft} เพื่อบำรุงรักษา`;
+      const { body: created } = await owner.client.post(`${documentsPath}/templates/${template.id}`)
+        .send({ ...input, body: confirmed }).expect(201);
+      const { body: document } = await owner.client.get(`${documentsPath}/${created.id}`).expect(200);
+      expect(document.variables.values).toEqual({ ...input, body: confirmed });
+      expect(JSON.stringify(document.content)).toContain(confirmed);
+      expect(mockGemini).toHaveBeenCalledTimes(7);
+    } finally {
+      mockGemini.mockRestore();
+      vi.stubEnv('GEMINI_PILOT_ENABLED', 'false');
+    }
+  });
+
   it('validates the Announcement form and creates a prepared DOCX for its owner', async () => {
     const owner = await signIn();
     const other = await signIn();
