@@ -5,6 +5,7 @@ type GenerateContentResponse = {
     finishReason?: string;
     content?: { parts?: { text?: string; thought?: boolean }[] };
   }[];
+  promptFeedback?: { blockReason?: string };
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
 };
 
@@ -55,7 +56,22 @@ export class GeminiService {
           }),
         },
       );
-      if (!response.ok || !response.body) throw new Error('Gemini request failed');
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as {
+          error?: { status?: string; message?: string; details?: { reason?: string }[] };
+        } | null;
+        const error = payload?.error;
+        const reason = Array.isArray(error?.details)
+          ? error.details.find((detail) => typeof detail?.reason === 'string')?.reason
+          : undefined;
+        throw new Error([
+          'Gemini HTTP ' + response.status,
+          error?.status,
+          reason,
+          error?.message,
+        ].filter((part) => typeof part === 'string').join(' | '));
+      }
+      if (!response.body) throw new Error('Gemini response has no stream body');
 
       let buffer = '';
       let text = '';
@@ -76,7 +92,12 @@ export class GeminiService {
           usage = result.usageMetadata ?? usage;
           const candidate = result.candidates?.[0];
           finishReason = candidate?.finishReason ?? finishReason;
-          if (finishReason && finishReason !== 'STOP') throw new Error('Gemini did not complete');
+          if (result.promptFeedback?.blockReason) {
+            throw new Error('Gemini blocked the prompt: ' + result.promptFeedback.blockReason);
+          }
+          if (finishReason && finishReason !== 'STOP') {
+            throw new Error('Gemini did not complete: ' + finishReason);
+          }
 
           const partText = candidate?.content?.parts
             ?.flatMap((part) => !part.thought && typeof part.text === 'string' ? [part.text] : [])
@@ -93,14 +114,22 @@ export class GeminiService {
       signal.throwIfAborted();
       const draft = text.trimEnd();
       if (finishReason !== 'STOP' || buffer.trim() || !draft) {
-        throw new Error('Gemini returned an incomplete draft');
+        throw new Error('Gemini returned an incomplete draft (finishReason=' + (finishReason ?? 'missing')
+          + ', trailingData=' + Boolean(buffer.trim()) + ', hasDraft=' + Boolean(draft) + ')');
       }
 
       this.logger.log(this.telemetry(model, started, 'success', usage));
       return draft;
-    } catch {
+    } catch (error) {
       const status = disconnected.aborted ? 'cancelled' : timeout.aborted ? 'timeout' : 'error';
-      this.logger.warn(this.telemetry(model, started, status, usage));
+      const message = error instanceof SyntaxError ? 'Invalid JSON in Gemini stream'
+        : error instanceof Error ? error.message : 'Unknown Gemini error';
+      const cause = error instanceof Error ? error.cause as { code?: unknown } | undefined : undefined;
+      this.logger.warn({
+        ...this.telemetry(model, started, status, usage),
+        error: message.replaceAll(key, '[redacted]').replace(/\s+/g, ' ').slice(0, 500),
+        ...(typeof cause?.code === 'string' && { causeCode: cause.code }),
+      });
       throw new ServiceUnavailableException(timeout.aborted
         ? 'AI ใช้เวลาตอบนานเกินไป กรุณาลองใหม่อีกครั้ง'
         : 'AI ยังตอบกลับไม่ได้ กรุณาลองใหม่อีกครั้ง');
