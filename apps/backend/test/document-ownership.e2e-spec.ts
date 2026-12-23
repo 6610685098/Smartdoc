@@ -390,6 +390,21 @@ describe('Document ownership over HTTP', () => {
     const serializer = new XMLSerializer();
     const paragraphProperties = (paragraph: typeof wordParagraphs[number]) =>
       serializer.serializeToString(paragraph.getElementsByTagNameNS(word, 'pPr').item(0)!);
+    const isThaiDistributed = (paragraph: typeof wordParagraphs[number]) =>
+      paragraph.getElementsByTagNameNS(word, 'pPr').item(0)
+        ?.getElementsByTagNameNS(word, 'jc').item(0)?.getAttributeNS(word, 'val') === 'thaiDistribute';
+    expect(sourceParagraphs.flatMap((paragraph, index) => isThaiDistributed(paragraph) ? [index] : []))
+      .toEqual([sourceBodyStart, sourceBodyStart + 1, sourceBodyStart + 2]);
+    expect(wordParagraphs.map(isThaiDistributed)).toEqual(
+      wordParagraphs.map((_, index) => index >= bodyStart && index < bodyStart + paragraphs.length),
+    );
+    for (const paragraph of wordParagraphs.slice(bodyStart, bodyStart + paragraphs.length)) {
+      for (const properties of Array.from(paragraph.getElementsByTagNameNS(word, 'rPr'))) {
+        expect(properties.getElementsByTagNameNS(word, 'cs').length).toBe(1);
+        expect(properties.getElementsByTagNameNS(word, 'lang').item(0)?.getAttributeNS(word, 'bidi'))
+          .toBe('th-TH');
+      }
+    }
     expect(paragraphProperties(wordParagraphs[bodyStart]))
       .toBe(paragraphProperties(sourceParagraphs[sourceBodyStart]));
     for (const paragraph of wordParagraphs.slice(bodyStart + 1, bodyStart + paragraphs.length)) {
