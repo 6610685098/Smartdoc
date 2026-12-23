@@ -40,7 +40,7 @@ export class GeminiService {
 
     const { key, model } = configuration;
     const started = performance.now();
-    const timeout = AbortSignal.timeout(30_000);
+    const timeout = AbortSignal.timeout(60_000);
     const signal = AbortSignal.any([timeout, disconnected]);
     let usage: GenerateContentResponse['usageMetadata'];
     try {
