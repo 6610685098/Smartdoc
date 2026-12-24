@@ -3,16 +3,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnnouncementTemplateDto } from '@smartdoc/types';
 import { AnnouncementForm } from './announcement-form';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Home } from 'lucide-react';
 import { AppShell } from '@/components/app-shell/app-shell';
+import { SelectTemplateButton } from '@/components/documents/select-template-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { ncsaTheme } from '@/styles/ncsa/theme';
 import { createBlankDocument, DocumentsApiError, getAnnouncementTemplate } from '@/lib/documents-api';
+
+const templateCardClassName = 'grid gap-6 p-6 sm:grid-cols-[224px_1fr] sm:gap-8';
+const templatePreviewClassName = 'mx-auto aspect-[210/297] w-full max-w-56 rounded-md border border-border bg-card shadow-md';
 
 export default function NewDocumentPage() {
   const router = useRouter();
@@ -105,11 +110,25 @@ export default function NewDocumentPage() {
         ) : (
           <section aria-label="เทมเพลตเอกสาร" className="space-y-6">
             {announcement && (
-              <Card className="space-y-3 p-6">
-                <p className="text-sm text-muted-foreground">ประเภทเอกสาร {announcement.documentType.nameTh}</p>
-                <h2 className="text-xl font-bold text-primary">{announcement.title}</h2>
-                {announcement.description && <p className="text-sm text-muted-foreground">{announcement.description}</p>}
-                <Button type="button" disabled={isCreating} onClick={() => setSelected(announcement)}>เลือกเทมเพลตประกาศ</Button>
+              <Card className={templateCardClassName}>
+                <Image
+                  src="/announcement-preview.png"
+                  alt={`ตัวอย่างหน้าแรกของเทมเพลต${announcement.title}`}
+                  width={448}
+                  height={634}
+                  loading="eager"
+                  className={`${templatePreviewClassName} object-contain`}
+                />
+                <div className="flex flex-col items-start justify-center py-1">
+                  <Badge variant="accent" className="rounded-md">{announcement.documentType.nameTh}</Badge>
+                  <h2 className="mt-3 text-xl font-bold text-primary">{announcement.title}</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    {announcement.description || 'สร้างประกาศตามแบบมาตรฐาน โดยกรอกชื่อหน่วยงาน เรื่อง เนื้อหา วันที่ และข้อมูลผู้ลงนาม'}
+                  </p>
+                  <div className="mt-6">
+                    <SelectTemplateButton templateTitle={announcement.title} disabled={isCreating} onClick={() => setSelected(announcement)} />
+                  </div>
+                </div>
               </Card>
             )}
             {!announcement && !templateError && (
@@ -126,11 +145,11 @@ export default function NewDocumentPage() {
                 }}>ลองอีกครั้ง</Button>
               </div>
             )}
-            <Card className="grid gap-6 p-6 sm:grid-cols-[224px_1fr] sm:gap-8">
+            <Card className={templateCardClassName}>
               <div
                 role="img"
                 aria-label="ตัวอย่างเอกสารเปล่า ยังไม่มีเนื้อหาหรือรูปแบบที่กำหนดไว้"
-                className="mx-auto aspect-[210/297] w-full max-w-56 rounded-md border border-border bg-card shadow-md"
+                className={templatePreviewClassName}
               />
               <div className="flex flex-col items-start justify-center py-1">
                 <Badge variant="accent" className="rounded-md">เริ่มต้นใหม่</Badge>
@@ -143,10 +162,12 @@ export default function NewDocumentPage() {
                   <li>เหมาะสำหรับเริ่มร่างเอกสารด้วยตนเอง</li>
                 </ul>
                 <div className="mt-6 space-y-2">
-                  <Button type="button" disabled={isCreating} onClick={handleCreateBlank}
-                    aria-describedby={createError ? 'blank-document-error' : undefined}>
-                    {isCreating ? 'กำลังสร้างเอกสาร...' : 'ใช้เทมเพลตนี้'}
-                  </Button>
+                  <SelectTemplateButton
+                    templateTitle="เอกสารเปล่า"
+                    isCreating={isCreating}
+                    onClick={handleCreateBlank}
+                    aria-describedby={createError ? 'blank-document-error' : undefined}
+                  />
                   {createError && (
                     <p id="blank-document-error" role="alert" className="text-sm text-destructive">
                       {createError}
