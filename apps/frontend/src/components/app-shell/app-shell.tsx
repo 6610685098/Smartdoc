@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowLeft, Home, FileText, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,8 @@ export interface AppShellProps {
   breadcrumb?: React.ReactNode;
   layout?: 'default' | 'editor';
   editorControls?: React.ReactNode;
+  onEditorExit?: (leave: () => void) => boolean;
+  editorExitPending?: boolean;
 }
 
 export function AppShell({
@@ -26,8 +29,11 @@ export function AppShell({
   breadcrumb,
   layout = 'default',
   editorControls,
+  onEditorExit,
+  editorExitPending,
 }: AppShellProps) {
   const { user, logout, isLoading } = useAuth();
+  const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigation = useRef<HTMLDialogElement>(null);
   const isHome = active === 'home' && layout === 'default';
@@ -41,6 +47,10 @@ export function AppShell({
     return () => desktop.removeEventListener('change', closeOnDesktop);
   }, [hasMobileMenu]);
 
+  useEffect(() => {
+    if (editorExitPending) navigation.current?.close();
+  }, [editorExitPending]);
+
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
@@ -53,6 +63,17 @@ export function AppShell({
   };
 
   const userInitial = user?.fullName ? user.fullName.trim().charAt(0) : 'U';
+  const logoutLabel = isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ';
+
+  function guardLink(href: string): React.ComponentProps<typeof Link>['onNavigate'] {
+    return onEditorExit && ((event) => {
+      if (onEditorExit(() => router.push(href))) event.preventDefault();
+    });
+  }
+
+  function requestLogout() {
+    if (!onEditorExit?.(() => void handleLogout())) void handleLogout();
+  }
 
   const mobileMenuButton = (
     <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
@@ -65,7 +86,7 @@ export function AppShell({
     <>
         {/* Brand Header */}
         <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border px-5">
-          <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
+          <Link href="/" onNavigate={guardLink('/')} className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
             <Image src="/ncsa-logo.png" alt="NCSA" width={302} height={180} className="h-10 w-auto shrink-0" />
             <div className="flex flex-col leading-none">
               <span className="font-bold text-base tracking-tight text-[#26286f]">
@@ -81,12 +102,13 @@ export function AppShell({
         {/* Action & Navigation */}
         <div className="flex flex-1 flex-col gap-1 p-3 overflow-y-auto">
           <div className="mb-3 px-1">
-            <CreateAnnouncementLink className="w-full justify-start gap-2.5" />
+            <CreateAnnouncementLink className="w-full justify-start gap-2.5" onNavigate={guardLink('/documents/new')} />
           </div>
 
           <nav className="flex flex-col gap-1" aria-label="แถบนำทาง">
             <Link
               href="/"
+              onNavigate={guardLink('/')}
               aria-current={active === 'home' ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
@@ -104,6 +126,7 @@ export function AppShell({
 
             <Link
               href="/documents"
+              onNavigate={guardLink('/documents')}
               className={cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
                 active === 'documents'
@@ -157,11 +180,18 @@ export function AppShell({
         {layout === 'editor' ? (
           <header className="relative z-10 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-muted px-2 py-1.5 sm:px-4 lg:flex-nowrap">
             {mobileMenuButton}
-            <Link href="/documents" aria-label="กลับไปเอกสารของฉัน" title="กลับไปเอกสารของฉัน"
+            <Link href="/documents" onNavigate={guardLink('/documents')} aria-label="กลับไปเอกสารของฉัน" title="กลับไปเอกสารของฉัน"
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
               <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>
             {editorControls}
+            {onEditorExit && (
+              <Button type="button" variant="ghost" size="icon" onClick={requestLogout}
+                disabled={isLoggingOut || isLoading} aria-label={logoutLabel} title={logoutLabel}
+                className="size-8 shrink-0 text-muted-foreground">
+                <LogOut className="size-4" aria-hidden="true" />
+              </Button>
+            )}
           </header>
         ) : (
           <header className={cn('z-10 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-xs',
@@ -203,11 +233,11 @@ export function AppShell({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleLogout}
+                onClick={requestLogout}
                 disabled={isLoggingOut || isLoading}
                 className="gap-1.5 border-border hover:bg-destructive-soft hover:text-destructive hover:border-destructive/30 transition-colors"
-                aria-label={isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}
-                title="ออกจากระบบ"
+                aria-label={logoutLabel}
+                title={logoutLabel}
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className={isHome ? 'hidden sm:inline' : undefined}>{isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}</span>
