@@ -106,8 +106,9 @@ export function AccountMenu({ user, compact, isLoggingOut, onLogout }: AccountMe
           ช่วยเหลือ
         </Button>
         <hr className="my-1 border-border" />
-        <Button type="button" variant="ghost" className={menuItemClass} onClick={() => { closeMenu(); onLogout(); }}>
-          <LogOut className="size-4 text-muted-foreground" aria-hidden="true" />
+        <Button type="button" variant="ghost" className={cn(menuItemClass, 'group/logout hover:text-destructive')}
+          onClick={() => { closeMenu(); onLogout(); }}>
+          <LogOut className="size-4 text-muted-foreground group-hover/logout:text-destructive" aria-hidden="true" />
           ออกจากระบบ
         </Button>
       </dialog>
