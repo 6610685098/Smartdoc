@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { DocxEditor, useTranslation, type DocxEditorRef } from '@docx-editor.dev/react';
 import '@docx-editor.dev/react/styles.css';
@@ -111,6 +111,18 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
     return () => window.removeEventListener('keydown', handleSaveShortcut, true);
   }, [editable]);
 
+  function handleHistoryShortcut(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!editable || !isReady || !event.ctrlKey || event.altKey || event.metaKey ||
+        event.shiftKey || event.nativeEvent.isComposing) return;
+    if (event.code !== 'KeyZ' && event.code !== 'KeyY') return;
+    if (!(event.target instanceof Element) ||
+        !event.target.closest('[contenteditable], input, textarea, select')?.matches('.docx-pages')) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    editor.current?.exec({ type: event.code === 'KeyZ' ? 'undo' : 'redo' });
+  }
+
   return (
     <AppShell active="documents" layout="editor" editorControls={(
       <>
@@ -162,7 +174,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
               {errorMessage}
             </p>
           )}
-          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden" onKeyDownCapture={handleHistoryShortcut}>
             <DocxEditor ref={editor} document={source} title={title} fonts={sarabunFonts} mode={editable ? 'edit' : 'view'} onSave={save}
               className={styles.surface} menu={false}
               renderTitleBarLeft={() => menuHost && createPortal(<EditorMenu title={title} onSave={save} />, menuHost)}
