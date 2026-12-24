@@ -4,12 +4,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Home, FileText, LogOut, Menu, X } from 'lucide-react';
+import { ArrowLeft, Home, FileText, Menu, X } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { CreateAnnouncementLink } from '@/components/documents/create-announcement-link';
 import { ncsaTheme } from '@/styles/ncsa/theme';
+import { AccountMenu } from './account-menu';
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -32,7 +33,7 @@ export function AppShell({
   onEditorExit,
   editorExitPending,
 }: AppShellProps) {
-  const { user, logout, isLoading } = useAuth();
+  const { user, logout } = useAuth();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigation = useRef<HTMLDialogElement>(null);
@@ -62,9 +63,6 @@ export function AppShell({
     }
   };
 
-  const userInitial = user?.fullName ? user.fullName.trim().charAt(0) : 'U';
-  const logoutLabel = isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ';
-
   function guardLink(href: string): React.ComponentProps<typeof Link>['onNavigate'] {
     return onEditorExit && ((event) => {
       if (onEditorExit(() => router.push(href))) event.preventDefault();
@@ -74,6 +72,10 @@ export function AppShell({
   function requestLogout() {
     if (!onEditorExit?.(() => void handleLogout())) void handleLogout();
   }
+
+  const accountMenu = user && (layout !== 'editor' || onEditorExit) && (
+    <AccountMenu user={user} compact={layout === 'editor'} isLoggingOut={isLoggingOut} onLogout={requestLogout} />
+  );
 
   const mobileMenuButton = (
     <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-primary md:hidden"
@@ -180,19 +182,13 @@ export function AppShell({
               <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>
             {editorControls}
-            {onEditorExit && (
-              <Button type="button" variant="ghost" size="icon" onClick={requestLogout}
-                disabled={isLoggingOut || isLoading} aria-label={logoutLabel} title={logoutLabel}
-                className="size-8 shrink-0 text-muted-foreground">
-                <LogOut className="size-4" aria-hidden="true" />
-              </Button>
-            )}
+            {accountMenu}
           </header>
         ) : (
-          <header className={cn('z-10 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-xs',
+          <header className={cn('z-10 flex h-16 shrink-0 items-center justify-between border-b border-border bg-card/80 px-2 backdrop-blur-xs sm:px-6',
             isHome && 'gap-3 bg-card px-4 sm:px-6')}>
             {/* Breadcrumb or Title */}
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:overflow-hidden">
               {isHome && mobileMenuButton}
               {breadcrumb ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground font-medium">
@@ -207,37 +203,7 @@ export function AppShell({
               )}
             </div>
 
-            {/* User Account Bar & Logout */}
-            <div className={cn('flex shrink-0 items-center gap-4', isHome && 'gap-3')}>
-              {user && (
-                <div className="flex items-center gap-3">
-                  <div className="hidden sm:flex flex-col text-right leading-tight">
-                    <span className="text-sm font-bold text-foreground">{user.fullName}</span>
-                    <span className="text-xs text-muted-foreground">{user.email}</span>
-                  </div>
-                  <div
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-sm shadow-2xs"
-                    aria-hidden="true"
-                  >
-                    {userInitial}
-                  </div>
-                </div>
-              )}
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={requestLogout}
-                disabled={isLoggingOut || isLoading}
-                className="gap-1.5 border-border hover:bg-destructive-soft hover:text-destructive hover:border-destructive/30 transition-colors"
-                aria-label={logoutLabel}
-                title={logoutLabel}
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className={isHome ? 'hidden sm:inline' : undefined}>{isLoggingOut ? 'กำลังออก...' : 'ออกจากระบบ'}</span>
-              </Button>
-            </div>
+            {accountMenu}
           </header>
         )}
 
