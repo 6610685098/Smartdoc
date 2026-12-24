@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import type { AnnouncementDateValue } from '@smartdoc/types';
 
+const fieldClass = 'inline-flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring';
 const thaiMonth = new Intl.DateTimeFormat('th-TH', { month: 'long', timeZone: 'UTC' });
 const months = Array.from({ length: 12 }, (_, index) => thaiMonth.format(Date.UTC(2000, index, 1)));
-const control = 'rounded-md border border-input bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const dateSegments = [
   { placeholder: 'DD', label: 'วัน' },
   { placeholder: 'MM', label: 'เดือน' },
@@ -35,17 +35,47 @@ export function readAnnouncementDate(form: HTMLFormElement): AnnouncementDateVal
     return date;
   }
 
-  const month = String(fields.get('dateMonth') ?? '');
-  const buddhistYear = String(fields.get('dateYear') ?? '');
-  if (!month && !buddhistYear) {
-    const year = form.elements.namedItem('dateYear') as HTMLInputElement | null;
-    if (!year?.validity.badInput) return undefined;
-  }
-  const year = Number(buddhistYear) - 543;
-  if (!month || !Number.isInteger(year) || year < 1 || year > 9999) {
+  const month = Number(fields.get('dateMonth'));
+  const year = Number(fields.get('dateYear')) - 543;
+  const yearInput = form.elements.namedItem('dateYear') as HTMLInputElement | null;
+  if (!fields.get('dateMonth') && !fields.get('dateYear') && !yearInput?.validity.badInput) return undefined;
+  if (!Number.isInteger(month) || month < 1 || month > 12 ||
+    !Number.isInteger(year) || year < 1 || year > 9999) {
     throw new Error('กรุณาเลือกเดือนและกรอกปี พ.ศ. ให้ถูกต้อง');
   }
-  return { year, month: Number(month), day: null };
+  return { year, month, day: null };
+}
+
+function NativeDatePicker({ type, label, value, onChange }: {
+  type: 'date' | 'month';
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="relative inline-flex items-center rounded-sm focus-within:bg-muted has-[input[hidden]]:hidden">
+      <CalendarDays aria-hidden="true" size={18} />
+      <input
+        ref={(input) => { if (input) input.hidden = input.type !== type; }}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full"
+        type={type}
+        aria-label={label}
+        min={type === 'month' ? '0001-01' : '0001-01-01'}
+        max={type === 'month' ? '9999-12' : '9456-12-31'}
+        value={value}
+        onClick={(event) => event.currentTarget.showPicker?.()}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (!event.currentTarget.showPicker) return;
+          event.preventDefault();
+          event.currentTarget.showPicker();
+        }}
+        onChange={(event) => {
+          if (event.currentTarget.validity.valid) onChange(event.currentTarget.value);
+        }}
+      />
+    </label>
+  );
 }
 
 export function AnnouncementDateField({ label, disabled, error, onChange }: {
@@ -57,7 +87,11 @@ export function AnnouncementDateField({ label, disabled, error, onChange }: {
   const [mode, setMode] = useState<'full' | 'month'>('full');
   const [segments, setSegments] = useState(['', '', '']);
   const [month, setMonth] = useState('');
-  const [year, setYear] = useState('');
+  const [buddhistYear, setBuddhistYear] = useState('');
+  const year = Number(buddhistYear) - 543;
+  const yearMonth = month && Number.isInteger(year) && year >= 1 && year <= 9999
+    ? `${String(year).padStart(4, '0')}-${month}`
+    : '';
   const fullDate = segments.some(Boolean) ? segments.join('/') : '';
   const date = parseFullDate(fullDate);
   const calendarValue = date
@@ -86,7 +120,7 @@ export function AnnouncementDateField({ label, disabled, error, onChange }: {
       <div className="flex flex-wrap items-end gap-2">
         {mode === 'full' ? (
           <div role="group" aria-label="วันที่เต็ม DD/MM/YYYY (พ.ศ.)"
-            className="inline-flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
+            className={fieldClass}
             onPaste={(event) => {
               const value = event.clipboardData.getData('text').trim();
               if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return;
@@ -118,55 +152,40 @@ export function AnnouncementDateField({ label, disabled, error, onChange }: {
                 </div>
               ))}
             </div>
-            <label className="relative inline-flex items-center rounded-sm focus-within:bg-muted">
-              <CalendarDays aria-hidden="true" size={18} />
-              <input
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full"
-                type="date"
-                aria-label="เลือกวันที่จากปฏิทิน"
-                min="0001-01-01"
-                max="9456-12-31"
-                value={calendarValue}
-                onClick={(event) => event.currentTarget.showPicker?.()}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return;
-                  if (!event.currentTarget.showPicker) return;
-                  event.preventDefault();
-                  event.currentTarget.showPicker();
-                }}
-                onChange={(event) => {
-                  const { value, validity } = event.currentTarget;
-                  if (!validity.valid) return;
-                  const [calendarYear, calendarMonth, day] = value.split('-');
-                  setSegments(value
-                    ? [day, calendarMonth, String(Number(calendarYear) + 543).padStart(4, '0')]
-                    : ['', '', '']);
-                  onChange();
-                }}
-              />
-            </label>
+            <NativeDatePicker type="date" label="เลือกวันที่จากปฏิทิน" value={calendarValue} onChange={(value) => {
+              const [calendarYear, calendarMonth, day] = value.split('-');
+              setSegments(value
+                ? [day, calendarMonth, String(Number(calendarYear) + 543).padStart(4, '0')]
+                : ['', '', '']);
+              onChange();
+            }} />
           </div>
         ) : (
-          <>
-            <label className="flex flex-col gap-1 text-sm">
-              เดือน
-              <select className={control} name="dateMonth" value={month} onChange={(event) => {
+          <div role="group" aria-label="เดือนและปี พ.ศ." className={fieldClass}>
+            <select className="min-w-0 bg-transparent focus:bg-muted focus:outline-none"
+              name="dateMonth" aria-label="เดือน" value={month} onChange={(event) => {
                 setMonth(event.currentTarget.value);
                 onChange();
               }}>
-                <option value="">เลือกเดือน</option>
-                {months.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              ปี พ.ศ.
-              <input className={control + ' w-32'} type="number" name="dateYear" min={544} max={10542}
-                value={year} onChange={(event) => {
-                  setYear(event.currentTarget.value);
-                  onChange();
-                }} />
-            </label>
-          </>
+              <option value="">เดือน</option>
+              {months.map((name, index) => (
+                <option key={name} value={String(index + 1).padStart(2, '0')}>{name}</option>
+              ))}
+            </select>
+            <span aria-hidden="true">/</span>
+            <input className="w-[6ch] bg-transparent text-center tabular-nums focus:bg-muted focus:outline-none"
+              type="number" name="dateYear" aria-label="ปี พ.ศ." placeholder="พ.ศ."
+              min={544} max={10542} value={buddhistYear} onChange={(event) => {
+                setBuddhistYear(event.currentTarget.value);
+                onChange();
+              }} />
+            <NativeDatePicker type="month" label="เลือกเดือนและปีจากปฏิทิน" value={yearMonth} onChange={(value) => {
+              const [calendarYear, calendarMonth] = value.split('-');
+              setMonth(calendarMonth ?? '');
+              setBuddhistYear(value ? String(Number(calendarYear) + 543) : '');
+              onChange();
+            }} />
+          </div>
         )}
       </div>
       {error && <p id="date-error" className="text-sm text-destructive">{error}</p>}
