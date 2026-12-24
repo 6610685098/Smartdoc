@@ -25,13 +25,23 @@ type AccountMenuProps = {
 export function AccountMenu({ user, compact, isLoggingOut, onLogout }: AccountMenuProps) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const popover = useRef<HTMLDivElement>(null);
+  const popover = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<AccountTab | 'help'>('profile');
   const [failedAvatar, setFailedAvatar] = useState<string>();
 
+  function positionMenu(menu: HTMLDialogElement) {
+    const anchor = trigger.current?.getBoundingClientRect();
+    if (!anchor) return;
+    menu.style.setProperty('position-area', 'none');
+    menu.style.top = `${anchor.bottom}px`;
+    menu.style.right = `${window.innerWidth - anchor.right}px`;
+  }
+
   function closeMenu() {
-    popover.current?.hidePopover();
+    const menu = popover.current;
+    if (menu?.open) menu.close();
+    else menu?.hidePopover?.();
     trigger.current?.focus();
   }
 
@@ -53,6 +63,15 @@ export function AccountMenu({ user, compact, isLoggingOut, onLogout }: AccountMe
   return (
     <>
       <Button ref={trigger} type="button" variant="ghost" popoverTarget={`${id}-menu`}
+        onClick={(event) => {
+          const menu = popover.current;
+          if (!menu || typeof menu.showPopover === 'function') return;
+          event.preventDefault();
+          positionMenu(menu);
+          event.currentTarget.focus();
+          menu.showModal();
+        }}
+        aria-haspopup="dialog" aria-controls={`${id}-menu`}
         aria-label="เมนูบัญชีผู้ใช้" aria-busy={isLoggingOut} disabled={isLoggingOut}
         className={cn('max-w-56 shrink-0 justify-start gap-2.5', compact ? 'size-8 p-0' : 'h-auto px-1.5 py-1.5 sm:px-2')}>
         <span className={cn(avatarClass, compact ? 'size-8' : 'size-9')} aria-hidden="true">{avatar}</span>
@@ -64,15 +83,18 @@ export function AccountMenu({ user, compact, isLoggingOut, onLogout }: AccountMe
         )}
       </Button>
 
-      <div id={`${id}-menu`} ref={popover} popover="auto" role="group" aria-label="เมนูบัญชี"
+      <dialog id={`${id}-menu`} ref={popover} popover="auto" aria-label="เมนูบัญชี"
         onBeforeToggle={(event) => {
-          if (event.newState !== 'open' || CSS.supports('position-area: bottom span-left')) return;
-          const anchor = trigger.current?.getBoundingClientRect();
-          if (!anchor) return;
-          event.currentTarget.style.top = `${anchor.bottom}px`;
-          event.currentTarget.style.right = `${window.innerWidth - anchor.right}px`;
+          if (event.newState === 'open' && !CSS.supports('position-area: bottom span-left')) {
+            positionMenu(event.currentTarget);
+          }
         }}
-        className="fixed inset-auto m-0 mt-2 w-52 max-w-[calc(100vw-1rem)] justify-self-end rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-lg [position-area:bottom_span-left]">
+        onClick={(event) => {
+          if (!event.currentTarget.open || event.target !== event.currentTarget) return;
+          const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) closeMenu();
+        }}
+        className="fixed inset-auto m-0 mt-2 w-52 max-w-[calc(100vw-1rem)] justify-self-end rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-lg backdrop:bg-transparent [position-area:bottom_span-left]">
         {accountTabs.map(({ id: tab, label, icon: Icon }) => (
           <Button key={tab} type="button" variant="ghost" className={menuItemClass} onClick={() => openDialog(tab)}>
             <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -88,7 +110,7 @@ export function AccountMenu({ user, compact, isLoggingOut, onLogout }: AccountMe
           <LogOut className="size-4 text-muted-foreground" aria-hidden="true" />
           ออกจากระบบ
         </Button>
-      </div>
+      </dialog>
 
       <dialog ref={dialog} aria-labelledby={`${id}-title`} onClose={() => trigger.current?.focus()}
         className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl backdrop:bg-foreground/30 sm:p-6">
@@ -108,15 +130,21 @@ export function AccountMenu({ user, compact, isLoggingOut, onLogout }: AccountMe
         ) : (
           <>
             <div role="tablist" aria-label="ข้อมูลบัญชี" className="mt-4 flex gap-1 border-b border-border">
-              {accountTabs.map(({ id: tab, label }) => (
+              {accountTabs.map(({ id: tab, label }, index) => (
                 <Button key={tab} id={`${id}-${tab}`} type="button" variant="ghost" role="tab"
                   aria-selected={view === tab} aria-controls={`${id}-panel-${tab}`} tabIndex={view === tab ? 0 : -1}
                   className="rounded-b-none border-b-2 border-transparent aria-selected:border-primary aria-selected:text-primary"
                   onClick={() => setView(tab)} onKeyDown={(event) => {
-                    const next = event.key === 'Home' ? 'profile' : event.key === 'End' ? 'settings'
-                      : event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-                        ? (tab === 'profile' ? 'settings' : 'profile') : null;
-                    if (!next) return;
+                    const tabCount = accountTabs.length;
+                    let nextIndex: number;
+                    switch (event.key) {
+                      case 'Home': nextIndex = 0; break;
+                      case 'End': nextIndex = tabCount - 1; break;
+                      case 'ArrowLeft': nextIndex = (index + tabCount - 1) % tabCount; break;
+                      case 'ArrowRight': nextIndex = (index + 1) % tabCount; break;
+                      default: return;
+                    }
+                    const next = accountTabs[nextIndex].id;
                     event.preventDefault();
                     setView(next);
                     document.getElementById(`${id}-${next}`)?.focus();
