@@ -20,7 +20,7 @@ export function HeroBanner({ user }: HeroBannerProps) {
     >
       <div className="min-w-0">
         <h1 className="wrap-break-word text-3xl font-bold leading-tight sm:text-4xl">
-          สวัสดี คุณ{user.fullName}
+          สวัสดี คุณ{user.fullName.split(' ')[0]} 
           <span className="mt-2 block text-lg font-medium text-sky-200 sm:text-2xl">
             วันนี้ต้องการสร้างเอกสารอะไร
           </span>
