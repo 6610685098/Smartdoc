@@ -143,11 +143,6 @@ export function AppShell({
           </nav>
         </div>
 
-        {/* Sidebar Footer */}
-        <div className="border-t border-sidebar-border p-4 text-xs text-muted-foreground leading-relaxed">
-          <p className="font-medium text-foreground/80 mb-0.5">ระเบียบสารบรรณ AI</p>
-          <p className="text-[11px]">AI ช่วยร่างได้ แต่ต้องตรวจทานก่อนใช้งานทุกครั้ง</p>
-        </div>
     </>
   );
 
