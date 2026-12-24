@@ -9,17 +9,36 @@ import type { DocumentDto } from '@smartdoc/types';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { ExportDocumentMenu } from '@/components/documents/export-document-button';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { DocumentsApiError, saveDocumentTitle, saveWorkingDocx } from '@/lib/documents-api';
 import { cn } from '@/lib/utils';
+import { ncsaTheme } from '@/styles/ncsa/theme';
 import { sarabunFonts } from './sarabun-fonts';
 import styles from './working-docx-editor.module.css';
 
+type EditorNavigation = EventTarget & {
+  traverseTo: (key: string) => { finished: Promise<unknown> };
+};
+
+type EditorNavigateEvent = Event & {
+  navigationType: string;
+  destination: { key: string; url: string; sameDocument: boolean };
+};
+
 export default function WorkingDocxEditor({ detail, source }: { detail: DocumentDto; source: ArrayBuffer }) {
   const editor = useRef<DocxEditorRef>(null);
-  const saving = useRef(false);
+  const saveRequest = useRef<Promise<boolean> | null>(null);
   const revision = useRef(detail.editorRevision);
+  const contentChange = useRef(0);
+  const savedContentChange = useRef(0);
   const savedTitle = useRef(detail.title);
-  const pendingTitleSave = useRef(Promise.resolve());
+  const titleDraft = useRef(detail.title);
+  const pendingTitleSave = useRef<Promise<void> | null>(null);
+  const pendingExit = useRef<(() => void) | null>(null);
+  const exitTrigger = useRef<HTMLElement | null>(null);
   const [title, setTitle] = useState(detail.title);
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [isReady, setIsReady] = useState(false);
@@ -27,6 +46,8 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   const [isAgentPanelOpen, setIsAgentPanelOpen] = useState(true);
   const [isAgentDrawerOpen, setIsAgentDrawerOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showExitDialog, setShowExitDialog] = useState(false);
+  const [savingToExit, setSavingToExit] = useState(false);
   const editable = detail.status === 'DRAFT';
   const isSaving = saveStatus === 'saving';
   const isSaved = saveStatus === 'saved';
@@ -44,6 +65,51 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
     setSaveStatus((current) => current === 'saved' ? 'idle' : current);
   }
 
+  function hasUnsavedChanges() {
+    return editable && (
+      contentChange.current !== savedContentChange.current ||
+      (titleDraft.current.trim() || savedTitle.current) !== savedTitle.current ||
+      pendingTitleSave.current !== null || saveRequest.current !== null
+    );
+  }
+
+  function requestExit(leave: () => void) {
+    if (pendingExit.current) return true;
+    if (!hasUnsavedChanges()) return false;
+    pendingExit.current = leave;
+    exitTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setIsAgentDrawerOpen(false);
+    setShowExitDialog(true);
+    return true;
+  }
+
+  function closeExitDialog() {
+    pendingExit.current = null;
+    setShowExitDialog(false);
+  }
+
+  function confirmExit() {
+    const leave = pendingExit.current;
+    closeExitDialog();
+    leave?.();
+  }
+
+  async function saveAndExit() {
+    setSavingToExit(true);
+    try {
+      if (saveRequest.current && !(await saveRequest.current)) return;
+      await pendingTitleSave.current;
+      if (hasUnsavedChanges() && !(await save())) return;
+      if (hasUnsavedChanges()) {
+        setErrorMessage('มีการแก้ไขเพิ่มเติมระหว่างบันทึก กรุณาบันทึกอีกครั้ง');
+        return;
+      }
+      confirmExit();
+    } finally {
+      setSavingToExit(false);
+    }
+  }
+
   async function readEditorDocx() {
     const docx = await editor.current?.save();
     if (!docx) throw new Error('Editor did not return a document');
@@ -56,10 +122,14 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   }
 
   function rename(value: string) {
-    if (!editable || saving.current) return;
-    pendingTitleSave.current = pendingTitleSave.current.then(async () => {
+    if (!editable || saveRequest.current) return;
+    if (!pendingTitleSave.current && value === savedTitle.current) return;
+    const request = (pendingTitleSave.current ?? Promise.resolve()).then(async () => {
       const nextTitle = value.trim() || savedTitle.current;
-      setTitle((current) => current === value ? nextTitle : current);
+      if (titleDraft.current === value) {
+        titleDraft.current = nextTitle;
+        setTitle(nextTitle);
+      }
       if (nextTitle === savedTitle.current) return;
       try {
         revision.current = await saveDocumentTitle(detail.id, revision.current, nextTitle);
@@ -68,32 +138,86 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
       } catch (error) {
         setErrorMessage(error instanceof DocumentsApiError ? error.message : 'บันทึกชื่อเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
       }
+    }).finally(() => {
+      if (pendingTitleSave.current === request) pendingTitleSave.current = null;
     });
+    pendingTitleSave.current = request;
   }
 
-  async function save() {
-    if (!editable || !isReady || saving.current) return;
-    saving.current = true;
+  function save(): Promise<boolean> {
+    if (saveRequest.current) return saveRequest.current;
+    if (!editable || !isReady) return Promise.resolve(false);
     setSaveStatus('saving');
     setErrorMessage(null);
-    try {
-      await pendingTitleSave.current;
-      setErrorMessage(null);
-      const nextTitle = title.trim() || savedTitle.current;
-      const bytes = await readEditorDocx();
-      revision.current = await saveWorkingDocx(detail.id, revision.current, nextTitle, bytes);
-      savedTitle.current = nextTitle;
-      setTitle(nextTitle);
-      setSaveStatus('saved');
-    } catch (error) {
-      setSaveStatus('idle');
-      setErrorMessage(error instanceof DocumentsApiError ? error.message : 'บันทึกเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-    } finally {
-      saving.current = false;
-    }
+    const request = (async () => {
+      try {
+        await pendingTitleSave.current;
+        setErrorMessage(null);
+        const titleAtSave = titleDraft.current;
+        const nextTitle = titleAtSave.trim() || savedTitle.current;
+        const changeAtSave = contentChange.current;
+        const bytes = await readEditorDocx();
+        revision.current = await saveWorkingDocx(detail.id, revision.current, nextTitle, bytes);
+        savedTitle.current = nextTitle;
+        savedContentChange.current = changeAtSave;
+        if (titleDraft.current === titleAtSave) {
+          titleDraft.current = nextTitle;
+          setTitle(nextTitle);
+        }
+        setSaveStatus(contentChange.current === changeAtSave && titleDraft.current === nextTitle ? 'saved' : 'idle');
+        return true;
+      } catch (error) {
+        setSaveStatus('idle');
+        setErrorMessage(error instanceof DocumentsApiError ? error.message : 'บันทึกเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        return false;
+      } finally {
+        saveRequest.current = null;
+      }
+    })();
+    saveRequest.current = request;
+    return request;
   }
 
-  const saveFromShortcut = useEffectEvent(() => { void save(); });
+  const saveFromShortcut = useEffectEvent(() => {
+    if (pendingExit.current) return;
+    void save();
+  });
+  const warnBeforeUnload = useEffectEvent((event: BeforeUnloadEvent) => {
+    if (!hasUnsavedChanges()) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
+  const guardHistoryExit = useEffectEvent((leave: () => void) => requestExit(leave));
+
+  useEffect(() => {
+    if (!editable) return;
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [editable]);
+
+  useEffect(() => {
+    const navigation = (window as Window & { navigation?: EditorNavigation }).navigation;
+    if (!editable || !navigation) return;
+    let resumeKey: string | null = null;
+
+    const handleNavigate = (event: Event) => {
+      const { navigationType, destination } = event as EditorNavigateEvent;
+      // shortcut: the browser must allow cancelling same-document Back/Forward, revisit if older browsers need support
+      if (navigationType !== 'traverse' || !destination.sameDocument || !event.cancelable ||
+          new URL(destination.url).pathname === window.location.pathname) return;
+      if (destination.key === resumeKey) {
+        resumeKey = null;
+        return;
+      }
+      if (guardHistoryExit(() => {
+        resumeKey = destination.key;
+        void navigation.traverseTo(destination.key).finished.catch(() => { resumeKey = null; });
+      })) event.preventDefault();
+    };
+
+    navigation.addEventListener('navigate', handleNavigate);
+    return () => navigation.removeEventListener('navigate', handleNavigate);
+  }, [editable]);
 
   useEffect(() => {
     if (!editable) return;
@@ -124,11 +248,16 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
   }
 
   return (
-    <AppShell active="documents" layout="editor" editorControls={(
+    <AppShell active="documents" layout="editor" onEditorExit={requestExit} editorExitPending={showExitDialog} editorControls={(
       <>
         <div className="flex min-w-0 flex-[1_1_0%] items-center rounded-md px-1.5 focus-within:ring-1 focus-within:ring-ring lg:flex-[0_1_auto]">
           <input aria-label="ชื่อเอกสาร" title={title} value={title}
-          onChange={(event) => { setTitle(event.target.value); clearSaveConfirmation(); setErrorMessage(null); }}
+          onChange={(event) => {
+            titleDraft.current = event.target.value;
+            setTitle(event.target.value);
+            clearSaveConfirmation();
+            setErrorMessage(null);
+          }}
           onBlur={(event) => rename(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (!editable || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
@@ -169,7 +298,7 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
     )}>
       <div className="flex h-full min-w-0 bg-muted">
         <section aria-label="ตัวแก้ไขเอกสาร" className="flex min-w-0 flex-1 flex-col">
-          {errorMessage && (
+          {errorMessage && !showExitDialog && (
             <p role="alert" className="shrink-0 border-b bg-destructive-soft px-3 py-2 text-sm text-destructive sm:px-4">
               {errorMessage}
             </p>
@@ -178,7 +307,11 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
             <DocxEditor ref={editor} document={source} title={title} fonts={sarabunFonts} mode={editable ? 'edit' : 'view'} onSave={save}
               className={styles.surface} menu={false}
               renderTitleBarLeft={() => menuHost && createPortal(<EditorMenu title={title} onSave={save} />, menuHost)}
-              onReady={() => setIsReady(true)} onChange={clearSaveConfirmation} />
+              onReady={() => setIsReady(true)} onChange={(change) => {
+                if (change.source) return;
+                contentChange.current += 1;
+                clearSaveConfirmation();
+              }} />
           </div>
         </section>
         <aside id="editor-agent-panel" aria-labelledby="editor-agent-title" hidden={!isAgentPanelOpen}
@@ -188,6 +321,30 @@ export default function WorkingDocxEditor({ detail, source }: { detail: Document
         </aside>
       </div>
       {isAgentDrawerOpen && <AgentDrawer onClose={() => setIsAgentDrawerOpen(false)} />}
+      <AlertDialog open={showExitDialog} onOpenChange={(open) => {
+        if (!open && !savingToExit) closeExitDialog();
+      }}>
+        <AlertDialogContent className={cn('w-[calc(100%-2rem)] rounded-lg', ncsaTheme)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (exitTrigger.current?.getClientRects().length) exitTrigger.current.focus();
+            else editor.current?.focus();
+          }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>คุณมีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก</AlertDialogTitle>
+            <AlertDialogDescription>หากออกจากตัวแก้ไข การแก้ไขที่ยังไม่ได้บันทึกจะหายไป</AlertDialogDescription>
+          </AlertDialogHeader>
+          {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
+          {savingToExit && <p role="status" className="text-sm text-muted-foreground">กำลังบันทึกเอกสาร…</p>}
+          <AlertDialogFooter className="gap-2 sm:space-x-0">
+            <AlertDialogCancel disabled={savingToExit}>แก้ไขต่อ</AlertDialogCancel>
+            <Button type="button" variant="destructive" disabled={isSaving || savingToExit} onClick={confirmExit}>
+              ออกโดยไม่บันทึก
+            </Button>
+            <Button type="button" disabled={!isReady || savingToExit} onClick={saveAndExit}>บันทึกแล้วออก</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }
